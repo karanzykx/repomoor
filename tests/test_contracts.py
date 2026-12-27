@@ -301,6 +301,14 @@ class PolicyTests(ContractCase):
         status, result = self.compare({**self.GOOD, FILE: "{"}, self.GOOD)
         self.assertEqual((status, result["contracts"]["status"], {r[2] for r in self.rows(result)}), (3, "incomplete", {"new-passing"}))
 
+    def test_checking_no_contract_is_not_reported_as_holding(self):
+        with tempfile.TemporaryDirectory(dir=self.top) as d:
+            for name in "ab":
+                self.write({"AGENTS.md": "a\n", FILE: policy(LOADED)}, Path(d) / name)
+            out = self.run_cli("compare", f"{d}/a", f"{d}/b", "--agents", "codex")
+            self.assertIn("None of the contracts was checked", out.stdout)
+            self.assertEqual(json.loads(self.run_cli("compare", f"{d}/a", f"{d}/b", "--agents", "codex", "--json").stdout)["contracts"]["status"], "none")
+
     def test_projects_without_contracts_are_unaffected(self):
         status, result = self.compare({"AGENTS.md": "a\n"}, {"AGENTS.md": "b\n"})
         self.assertEqual((status, result["contracts"]), (0, None))

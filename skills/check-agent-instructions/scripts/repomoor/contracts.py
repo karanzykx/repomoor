@@ -261,7 +261,7 @@ def compare_contracts(baseline: list[dict[str, Any]] | None, candidate: list[dic
     counts = {kind: sum(r["change"] == kind for r in rows) for kind in CHANGES}
     blocking = sum(counts[k] for k in BLOCKING) + len(problems["after"][:1])
     unsettled = counts["incomplete"] or problems["before"]
-    return {"status": "regressed" if blocking else "incomplete" if unsettled else "pass" if rows or old or new else "none",
+    return {"status": "regressed" if blocking else "incomplete" if unsettled else "pass" if rows else "none",
             "counts": counts, "blocking": blocking, "results": rows, "policy_changes": policy,
             "problems": [{"side": side, "message": m} for side in ("before", "after") for m in problems[side]]}
 
