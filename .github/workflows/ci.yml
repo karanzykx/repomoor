@@ -22,10 +22,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ['3.10', '3.11', '3.12', '3.13']
-        # GitHub has few macOS machines, so test only the oldest and newest Python there.
+        # GitHub has few macOS machines, so run two jobs there: newest Python on Apple silicon,
+        # oldest on Intel, which is a separate pool.
         exclude:
+          - {os: macos-latest, python-version: '3.10'}
           - {os: macos-latest, python-version: '3.11'}
           - {os: macos-latest, python-version: '3.12'}
+        include:
+          - {os: macos-15-intel, python-version: '3.10'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
