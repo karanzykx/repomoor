@@ -2,6 +2,7 @@
 """Command line entry point (stdlib only).
 
     repomoor [PATH]            what each AI coding agent reads here, and what is broken
+    repomoor compare A [B]     what changed between two copies of a project
     repomoor starter [PATH]    draft a short AGENTS.md from verified commands
     repomoor advise [PATH]     the v0.1 questionnaire about extra tools
 
@@ -18,12 +19,13 @@ import sys
 # Re-exported so `from repomoor import cli; cli.<name>` keeps working for v0.2 callers and tests.
 from .catalog import load_catalog
 from .checks import FINDING_CODES, check
+from .compare import compare
 from .constants import OUTPUT_DIR, VERSION
 from .doctor import check_project
 from .fs import MAX_MANIFEST_BYTES, is_local_regular_file, local_exists, read_bounded, safe_create, safe_read
 from .inventory import take_inventory
 from .loading import NAMES, VERIFIED, Files, instruction_files
-from .output import github_annotations, text_report
+from .output import compare_report, github_annotations, text_report
 from .parsing import MAX_JSON_DEPTH, parse_json
 from .questions import (ANSWERS_VERSION_KEY, MAX_ANSWERS_BYTES, QUESTIONS, AnswersError,
                         answers_from_user, choose, load_answers_file)
@@ -44,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(errors="backslashreplace")
     if argv[:1] == ["advise"]:
         return advise_main(argv[1:])
+    if argv[:1] == ["compare"]:
+        return compare_main(argv[1:])
     if argv[:1] == ["starter"]:
         return starter_main(argv[1:])
     if any(a.split("=")[0] in ADVISOR_FLAGS for a in argv):  # v0.1 command lines keep working
@@ -58,12 +62,74 @@ def _project(parser: argparse.ArgumentParser, given: str) -> Path:
     return root
 
 
+def _agents(parser: argparse.ArgumentParser, given: str | None) -> list[str]:
+    if given is None:
+        return list(NAMES)
+    agents = list(dict.fromkeys(a.strip().lower() for a in given.split(",") if a.strip()))
+    if not agents or set(agents) - set(NAMES):
+        parser.error("--agents must be a comma separated list of: " + ", ".join(NAMES))
+    return agents
+
+
+def _start(parser: argparse.ArgumentParser, root: Path, given: str, must_exist: bool = True) -> str:
+    if not given:
+        return ""
+    try:
+        start = (root / given).resolve().relative_to(root).as_posix()
+    except ValueError:
+        parser.error("--from must be a folder inside the project")
+    if must_exist and not (root / start).is_dir():
+        parser.error("--from must be a folder inside the project")
+    return "" if start == "." else start
+
+
+def _checkout_prefix(root: Path) -> str:
+    """Annotations need paths relative to the repository checkout, not to PATH."""
+    try:
+        prefix = root.relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return ""
+    return "" if prefix == "." else prefix + "/"
+
+
+def compare_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="repomoor compare", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Compare two copies of a project: which agents gain or lose instructions, and which problems are new.",
+        epilog="example, for the current branch against main:\n"
+               "  git worktree add --detach /tmp/before main\n  repomoor compare /tmp/before .\n  git worktree remove /tmp/before")
+    parser.add_argument("before", metavar="BEFORE", help="project folder before the change")
+    parser.add_argument("after", metavar="AFTER", nargs="?", default=".", help="project folder after the change (default: current folder)")
+    parser.add_argument("--agents", metavar="LIST", help="only these agents, comma separated: " + ", ".join(NAMES))
+    parser.add_argument("--from", dest="start", default="", metavar="DIR", help="subfolder the agent is started in")
+    parser.add_argument("--strict", action="store_true", help="exit with status 1 if the change adds errors or warnings")
+    form = parser.add_mutually_exclusive_group()
+    form.add_argument("--json", action="store_true", help="print the result as JSON")
+    form.add_argument("--github", action="store_true", help="print GitHub Actions annotations")
+    args = parser.parse_args(argv)
+    agents = _agents(parser, args.agents)
+    before, after = _project(parser, args.before), _project(parser, args.after)
+    inventory = take_inventory(after)
+    results = [check(root, inv, _start(parser, root, args.start, must_exist=root == after), agents, args.agents is not None)
+               for root, inv in ((before, take_inventory(before)), (after, inventory))]
+    result = compare(results[0], results[1], set(inventory["files"]))
+    if args.json:
+        print(json.dumps({"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, **result}, indent=2, ensure_ascii=True))
+    elif args.github:
+        lines = github_annotations({"findings": result["new"]}, _checkout_prefix(after))
+        if lines:
+            print(lines)
+    else:
+        print(compare_report(result))
+    return 1 if args.strict and (result["counts"]["error"] or result["counts"]["warning"]) else 0
+
+
 def check_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="repomoor", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Show which instruction files each AI coding agent reads in a project, and find the ones that\n"
                     "are ignored, broken or out of date. Read-only, offline, no installs.",
-        epilog="other commands:\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
+        epilog="other commands:\n  repomoor compare BEFORE [AFTER]  what a change does to agent instructions\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
                "  repomoor advise [PATH]    questionnaire about optional extra tools (see advise --help)\n\n"
                f"Loading rules were last checked against the vendors' documentation on {VERIFIED}.")
     parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
@@ -77,20 +143,8 @@ def check_main(argv: list[str]) -> int:
     parser.add_argument("--version", action="version", version=VERSION)
     args = parser.parse_args(argv)
     root = _project(parser, args.root)
-    agents = list(NAMES)
-    if args.agents is not None:
-        agents = list(dict.fromkeys(a.strip().lower() for a in args.agents.split(",") if a.strip()))
-        if not agents or set(agents) - set(NAMES):
-            parser.error("--agents must be a comma separated list of: " + ", ".join(NAMES))
-    start = ""
-    if args.start:
-        try:
-            start = (root / args.start).resolve().relative_to(root).as_posix()
-        except ValueError:
-            parser.error("--from must be a folder inside the project")
-        if not (root / start).is_dir():
-            parser.error("--from must be a folder inside the project")
-        start = "" if start == "." else start
+    agents = _agents(parser, args.agents)
+    start = _start(parser, root, args.start)
     result = check(root, take_inventory(root), start, agents, args.agents is not None)
     result = {"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, "name": root.name or str(root),
               "root": str(root), "given": args.root, "start": start, **result}
@@ -98,12 +152,7 @@ def check_main(argv: list[str]) -> int:
         del result["given"]
         print(json.dumps(result, indent=2, ensure_ascii=True))
     elif args.github:
-        # Annotations need paths relative to the repository checkout, not to PATH.
-        try:
-            prefix = root.relative_to(Path.cwd().resolve()).as_posix()
-        except ValueError:
-            prefix = "."
-        lines = github_annotations(result, "" if prefix == "." else prefix + "/")
+        lines = github_annotations(result, _checkout_prefix(root))
         if lines:
             print(lines)
     else:

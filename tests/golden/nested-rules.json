@@ -26,7 +26,7 @@
   ],
   ".repomoor/project-profile.json": [
    "{",
-   "  \"generator\": \"repomoor/0.2.0\",",
+   "  \"generator\": \"repomoor/0.3.0\",",
    "  \"scope\": \"project-only\",",
    "  \"no_installation_performed\": true,",
    "  \"scan\": {",
@@ -616,7 +616,7 @@
      "apps/web/AGENTS.md"
     ],
     "name": "nested-rules",
-    "repomoor": "0.2.0",
+    "repomoor": "0.3.0",
     "root": "<ROOT>",
     "rules_verified": "2026-12-27",
     "scan_truncated": false,

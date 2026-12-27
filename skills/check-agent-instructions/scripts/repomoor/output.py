@@ -48,19 +48,50 @@ def text_report(result: dict[str, Any], verbose: bool = False) -> str:
         out.append("")
     listed = [f for f in result["findings"] if f not in hints.values()]
     if listed:
-        out += ["Findings", ""]
-        for item in listed:
-            where = item["path"] + (f":{item['line']}" if item["line"] else "")
-            out.append(f"  {LABEL[item['level']]:<5} {where + '  ' if where else ''}{item['message']}  [{item['code']}]")
-            if item["fix"]:
-                out.append(f"        Fix: {item['fix']}")
-        out.append("")
+        out += ["Findings", "", *_finding_lines(listed), ""]
     counts = result["counts"]
     out.append(f"{counts['error']} error(s), {counts['warning']} warning(s), {len([f for f in listed if f['level'] == 'note'])} note(s). Nothing was changed.")
     if result["scan_truncated"]:
         out.append("The project is very large and was only partly scanned, so missing-path checks were skipped.")
     out.append("Token counts are estimates (characters / 4) and cover this project's files only.")
     return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
+
+
+def compare_report(result: dict[str, Any]) -> str:
+    out = ["RepoMoor: what this change does to agent instructions", ""]
+    quiet = []
+    for agent in result["agents"]:
+        moved = agent["lost"] or agent["removed"] or agent["gained"]
+        delta = agent["tokens_after"] - agent["tokens_before"]
+        if not moved and not delta:
+            quiet.append(agent["name"])
+            continue
+        out.append(f"{agent['name']}: about {agent['tokens_before']:,} -> {agent['tokens_after']:,} tokens every session ({delta:+,})")
+        out += [f"  + {p}  now loaded" for p in agent["gained"]]
+        out += [f"  x {x['path']}  no longer loaded: {x['why']}" for x in agent["lost"]]
+        out += [f"  - {p}  deleted" for p in agent["removed"]]
+        out.append("")
+    if quiet:
+        out += ["No change for " + ", ".join(quiet) + ".", ""]
+    if result["new"]:
+        out += ["New problems", "", *_finding_lines(result["new"]), ""]
+    if result["fixed"]:
+        out += ["Fixed", ""] + [f"  {f['path'] + '  ' if f['path'] else ''}{f['message']}  [{f['code']}]" for f in result["fixed"]] + [""]
+    counts = result["counts"]
+    out.append(f"{counts['error']} new error(s), {counts['warning']} new warning(s), {counts['note']} new note(s), {len(result['fixed'])} fixed.")
+    if result["scan_truncated"]:
+        out.append("The project is very large and was only partly scanned, so missing-path checks were skipped.")
+    return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
+
+
+def _finding_lines(findings: list[dict[str, Any]]) -> list[str]:
+    out = []
+    for item in findings:
+        where = item["path"] + (f":{item['line']}" if item["line"] else "")
+        out.append(f"  {LABEL[item['level']]:<5} {where + '  ' if where else ''}{item['message']}  [{item['code']}]")
+        if item["fix"]:
+            out.append(f"        Fix: {item['fix']}")
+    return out
 
 
 def github_annotations(result: dict[str, Any], prefix: str = "") -> str:

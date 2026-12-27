@@ -24,6 +24,7 @@ FINDING_CODES = {
     "agents-md-hidden": "A CLAUDE.md file makes Claude Code skip AGENTS.md.",
     "duplicate-instructions": "AGENTS.md and CLAUDE.md are separate copies of the same text.",
     "override-hides-agents-md": "AGENTS.override.md makes Codex skip AGENTS.md in the same folder.",
+    "instructions-lost": "Only in comparisons: an agent stopped loading a file that still exists.",
     "over-codex-limit": "Codex stops adding instructions at its size limit.",
     "long-always-loaded": "A file over 200 lines is loaded into every session.",
     "rule-never-loads": "A rule file is in the right folder but its name or header keeps it from loading.",

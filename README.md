@@ -69,13 +69,28 @@ Other agents that support [Agent Skills](https://agentskills.io): copy the folde
 
 ### In GitHub Actions
 
-Comments on the exact line in a pull request when instructions go stale:
+On a pull request, it warns when the change hides, breaks or outdates instructions, for example when someone adds a
+`CLAUDE.md` that hides `AGENTS.md`, or renames a file your instructions mention. Problems that were already there do not
+fail the job.
 
 ```yaml
-- uses: actions/checkout@v7
-- uses: karanzykx/repomoor@v0.2.0
-  with:
-    agents: claude,codex   # optional: only the agents your team uses
+on: pull_request
+jobs:
+  agent-instructions:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: karanzykx/repomoor@v0.3.0
+        with:
+          agents: claude,codex   # optional: only the agents your team uses
+```
+
+```text
+Claude Code: about 520 -> 14 tokens every session (-506)
+  + CLAUDE.md  now loaded
+  x AGENTS.md  no longer loaded: CLAUDE.md exists, so Claude Code reads that instead
 ```
 
 ## What it finds
@@ -105,6 +120,7 @@ gave Gemini CLI nothing at the start, and 9 gave Codex nothing.
 | `--from packages/api` | Shows what loads when an agent starts in a subfolder of a monorepo |
 | `--strict` | Exits with 1 on errors or warnings, for CI |
 | `--json`, `--github`, `--verbose` | Machine-readable output, GitHub annotations, full lists |
+| `repomoor compare BEFORE [AFTER]` | Shows what changed for each agent between two copies of a project |
 | `repomoor starter [PATH]` | Prints a short `AGENTS.md` draft from commands your project defines. `--write` creates it only if no agent instructions exist |
 | `repomoor advise [PATH]` | The questionnaire from version 0.1 about optional extra tools. See the [operator guide](docs/OPERATOR_GUIDE.md) |
 
