@@ -17,7 +17,9 @@ MATERIAL = {"over-codex-limit": (0.10, 1024), "long-always-loaded": (0.25, 50)}
 EXPLAINS = {"agents-md-hidden", "duplicate-instructions", "override-hides-agents-md"}
 
 
-def compare(before: dict[str, Any], after: dict[str, Any], files_before: set[str], files_after: set[str]) -> dict[str, Any]:
+def compare(before: dict[str, Any], after: dict[str, Any], files_before: set[str], files_after: set[str],
+            contracts: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`contracts` is the result of contracts.compare_contracts, if any contracts exist."""
     new, fixed, changed, unverified = _findings(before, after)
     past, now = ({a["id"]: a for a in _unique(side["agents"])} for side in (before, after))
     agents = []
@@ -35,7 +37,9 @@ def compare(before: dict[str, Any], after: dict[str, Any], files_before: set[str
     new.sort(key=lambda f: (LEVELS.index(f["level"]), f["path"], f["line"], f["code"], f["subject"]))
     serious = [f for f in new if f["level"] != "note"] + [c for c in changed if c["change"] in ("worsened", "severity-raised") and c["finding"]["level"] != "note"]
     partial = [{"side": side, **reason} for side, result in (("before", before), ("after", after)) for reason in result["completeness"]["reasons"]]
-    return {"status": "regressed" if serious else "incomplete" if partial or unverified else "clean",
+    broken = contracts["status"] if contracts else "none"
+    return {"status": "regressed" if serious or broken == "regressed" else "incomplete" if partial or unverified or broken == "incomplete" else "clean",
+            "contracts": contracts,
             "agents": agents, "new": new, "fixed": fixed, "changed": changed, "unverified": unverified,
             "existing": len({identity(f) for f in before["findings"]} & {identity(f) for f in after["findings"]}),
             "counts": {level: sum(f["level"] == level for f in new) for level in LEVELS}, "regressions": len(serious),
@@ -102,8 +106,8 @@ def _agent(past: dict[str, Any], now: dict[str, Any], before: dict[str, Any], af
 
 def _losses(agent: dict[str, Any], new: list[dict[str, Any]], instructions_left: bool) -> list[dict[str, Any]]:
     """A finding for every file that still exists but stopped reaching the agent, one per cause.
-    A loss is left out only when a new finding names the same cause for the same agent."""
-    explained = {(f["agent"], f["path"]) for f in new if f["code"] in EXPLAINS}
+    A loss is left out only when a new finding is already about that very file and agent."""
+    explained = {(f["agent"], f["subject"]) for f in new if f["code"] in EXPLAINS}
     lost = [t for t in agent["transitions"] if t["before"] in ("always", "conditional") and t["after"] == "not_loaded"]
     out = []
     if agent["went_silent"] and instructions_left:  # with no instruction files left at all, removing them was a choice
@@ -112,12 +116,13 @@ def _losses(agent: dict[str, Any], new: list[dict[str, Any]], instructions_left:
         lost = [t for t in lost if t["before"] != "always"]
     causes: dict[str, list[dict[str, Any]]] = {}
     for item in lost:
-        if item["cause"] and (agent["id"], item["cause"]) in explained:
+        if (agent["id"], item["path"]) in explained:
             continue
         causes.setdefault(item["cause"] or "path:" + item["path"], []).append(item)
     for items in causes.values():
         first, more = items[0], len(items) - 1
+        by_claude_file = first["path"].endswith("AGENTS.md") and first["cause"].endswith(("CLAUDE.md", "CLAUDE.local.md"))
         out.append(finding("warning", "instructions-lost", first["path"],
                            f"{agent['name']} no longer loads {first['path']}" + (f" and {more} more" if more else "") + f": {first['why'] or 'no other file brings it in any more'}.",
-                           agent=agent["id"], subject=first["path"]))
+                           "Add a CLAUDE.md with the line @AGENTS.md next to it" if by_claude_file else "", agent=agent["id"], subject=first["path"]))
     return out

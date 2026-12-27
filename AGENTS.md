@@ -1,8 +1,10 @@
 # Repository instructions for coding agents
 
-RepoMoor is a safety-first, project-local CLI. Read `docs/ARCHITECTURE.md`,
+RepoMoor finds changes that break what AI coding agents are told in a repository. It is a
+safety-first, project-local CLI. Read `docs/ARCHITECTURE.md`,
 `docs/SAFETY.md`, and `docs/PRODUCT_SPEC.md` before altering its behavior.
 
+- Keep apart what is predicted, what is observed and what is unknown. Unknown is never a pass, and no message text is used as an identifier.
 - Never add a default operation that writes outside the explicitly selected project root.
 - Never run external tool installers, `npx`, curl-to-shell, hooks, or package managers as part of analysis.
 - Never overwrite an existing user file; guard parent symlinks and use exclusive creation.

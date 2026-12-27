@@ -128,6 +128,11 @@ class ClaudeTests(Project):
             self.assertNotIn("SECRET-NEVER-ECHO", json.dumps(r))
 
 
+    def test_a_nested_file_brings_its_imports(self):
+        r = self.check({"CLAUDE.md": "c\n", "db/CLAUDE.md": "@AGENTS.md\n", "db/AGENTS.md": "d\n"})
+        self.assertEqual(self.view(r, "claude"), (["CLAUDE.md"], ["db/CLAUDE.md", "db/AGENTS.md"], []))
+
+
 class OtherAgentTests(Project):
     def test_codex_takes_one_file_per_folder(self):
         r = self.check({"AGENTS.md": "a\n", "AGENTS.override.md": "o\n", "svc/AGENTS.md": "s\n", "svc/AGENTS.override.md": "\n"}, start="svc")

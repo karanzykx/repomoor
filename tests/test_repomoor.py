@@ -796,11 +796,11 @@ class ModuleBoundaryTests(unittest.TestCase):
     # Internal modules each module may import. cli is the only composition root.
     ALLOWED = {
         "constants": set(), "fs": set(), "parsing": set(), "recommender": set(), "catalog": set(),
-        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing"}, "output": set(), "compare": {"checks", "loading"},
+        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing"}, "output": set(), "compare": {"checks", "loading"}, "contracts": {"checks", "fs", "loading", "parsing"},
         "checks": {"fs", "inventory", "loading", "parsing", "scanner"}, "starter": {"checks", "fs", "loading", "parsing"},
         "questions": {"parsing"}, "scanner": {"constants", "fs", "parsing"}, "report": {"constants", "fs"},
         "doctor": {"constants", "fs", "parsing"},
-        "cli": {"catalog", "checks", "compare", "inventory", "loading", "output", "starter", "constants", "doctor", "fs", "parsing", "questions", "recommender", "report", "scanner"},
+        "cli": {"catalog", "checks", "compare", "contracts", "inventory", "loading", "output", "starter", "constants", "doctor", "fs", "parsing", "questions", "recommender", "report", "scanner"},
         "__init__": set(), "__main__": {"cli"},
     }
     # Explicit stdlib allowlist (works on every supported Python). Process, network and

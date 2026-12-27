@@ -110,9 +110,14 @@ class Files:
         self.root = root
         self.present = set(inventory["files"])
         self.linked = set(inventory["linked"])  # links to folders, to nothing, or out of the project: never followed
+        self.inventory = inventory
         self.issues: dict[str, str] = {}
         self.capped: set[str] = set()
         self._text: dict[str, str] = {}
+        self._by_name: dict[str, list[str]] = {}
+        for rel in sorted(self.present):
+            self._by_name.setdefault(posixpath.basename(rel), []).append(rel)
+        self.claude_rules = [p for p in sorted(self.present) if "/.claude/rules/" in "/" + p and p.endswith(".md")]
 
     def text(self, rel: str) -> str:
         if rel not in self._text:
@@ -130,7 +135,7 @@ class Files:
         return sorted(p for p in self.present if p.startswith(prefix) and p.endswith(suffixes))
 
     def named(self, *names: str) -> list[str]:
-        return sorted(p for p in self.present if posixpath.basename(p) in names)
+        return sorted(p for n in dict.fromkeys(names) for p in self._by_name.get(n, ()))
 
 
 def join(folder: str, name: str) -> str:
@@ -190,9 +195,11 @@ class View:
         self.uncertain: list[dict[str, str]] = []
         self.note = ""
         self.contents_known = True
+        self.folders_known = True
         self.chain_bytes = 0  # Codex only: size of every file in its chain, and the last of them
         self.chain_end = ""
         self._real: set[str] = set()
+        self._later: set[str] = set()
 
     def load(self, rel: str, via: str = "") -> None:
         real = self.files.real(rel)
@@ -218,12 +225,18 @@ class View:
         return self.files.real(rel) in self._real
 
     def add_later(self, rel: str, when: str) -> None:
-        if not self.has(rel):
+        if not self.has(rel) and rel not in self._later:
+            self._later.add(rel)
             self.later.append({"path": rel, "when": when})
+
+    def add_later_expanded(self, rel: str, when: str) -> None:
+        """Files in a subfolder bring their imports along when they load."""
+        for path in expand(self.files, rel):
+            self.add_later(path, when)
 
     def skip(self, rel: str, why: str, cause: str = "") -> None:
         """`cause` is the file responsible, when there is one."""
-        if not self.has(rel):
+        if not self.has(rel) and rel not in self._later:
             self.unread.append({"path": rel, "why": why, "cause": cause})
 
     def doubt(self, rel: str, why: str) -> None:
@@ -231,7 +244,7 @@ class View:
 
     def as_dict(self) -> dict[str, Any]:
         return {"id": self.agent, "name": NAMES[self.agent], "docs": DOCS[self.agent], "note": self.note,
-                "always": self.loads, "when_relevant": self.later, "not_read": self.unread, "uncertain": self.uncertain, "contents_known": self.contents_known,
+                "always": self.loads, "when_relevant": self.later, "not_read": self.unread, "uncertain": self.uncertain, "contents_known": self.contents_known, "folders_known": self.folders_known,
                 "estimated_tokens": sum(x["tokens"] for x in self.loads)}
 
 
@@ -250,7 +263,7 @@ def claude_view(files: Files, start: str) -> View:
             for name in ("AGENTS.md", ".claude/AGENTS.md"):
                 if join(folder, name) in files.present:
                     view.load_expanded(join(folder, name))
-    for rel in sorted(p for p in files.present if "/.claude/rules/" in "/" + p and p.endswith(".md")):
+    for rel in files.claude_rules:
         home = ("/" + rel).split("/.claude/rules/")[0].strip("/")
         paths = frontmatter(files.text(rel))[0].get("paths")
         if home not in folders:
@@ -262,7 +275,7 @@ def claude_view(files: Files, start: str) -> View:
             view.load(rel)
     for rel in files.named("CLAUDE.md", "CLAUDE.local.md"):
         if below(rel, start, folders) and "/.claude/" not in "/" + rel:
-            view.add_later(rel, _in_folder(rel))
+            view.add_later_expanded(rel, _in_folder(rel))
     unclear = [] if blockers else [join(d, n) for d in folders for n in CLAUDE_FILES if join(d, n) in files.linked]
     for rel in files.named("AGENTS.md"):
         if unclear:  # that file may exist for Claude, which would hide every AGENTS.md
@@ -274,7 +287,7 @@ def claude_view(files: Files, start: str) -> View:
             if any(join(home, n) in files.present for n in CLAUDE_FILES):
                 view.skip(rel, f"{home}/ has its own CLAUDE.md file", next(join(home, n) for n in CLAUDE_FILES if join(home, n) in files.present))
             else:
-                view.add_later(rel, _in_folder(rel))
+                view.add_later_expanded(rel, _in_folder(rel))
     if not blockers and view.loads:
         view.note = "Reading AGENTS.md directly needs Claude Code 2.1.277 or later."
     return view
@@ -338,7 +351,7 @@ def copilot_view(files: Files, start: str) -> View:
             view.skip(rel, "it has no applyTo pattern to match files against")
     for rel in files.named("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
         if below(rel, start, folders) and "/.claude/" not in "/" + rel:
-            view.add_later(rel, _in_folder(rel))
+            (view.add_later if rel.endswith("GEMINI.md") else view.add_later_expanded)(rel, _in_folder(rel))
     view.note = "Copilot Chat in VS Code reads less: copilot-instructions.md, .github/instructions and AGENTS.md."
     return view
 
@@ -394,7 +407,7 @@ def gemini_view(files: Files, start: str) -> View:
                 view.load_expanded(join(folder, name))
     for rel in files.named(*names):
         if below(rel, start, folders) and "/.claude/" not in "/" + rel:
-            view.add_later(rel, _in_folder(rel))
+            view.add_later_expanded(rel, _in_folder(rel))
     if "AGENTS.md" in files.present:
         view.skip("AGENTS.md", "Gemini CLI looks for " + ", ".join(names) + " unless context.fileName says otherwise")
     return view
@@ -402,7 +415,7 @@ def gemini_view(files: Files, start: str) -> View:
 
 def loading_state(result: dict[str, Any], view: dict[str, Any], path: str, present: set[str]) -> str:
     """One of STATES for `path` in one agent's view. `present` lists the project's files."""
-    if any(path == x["path"] for x in view["uncertain"]):
+    if not view["folders_known"] or any(path == x["path"] for x in view["uncertain"]):
         return "unknown"
     if any(path in (x["path"], x["resolves_to"]) for x in view["always"]):
         return "always"
@@ -419,9 +432,23 @@ def loading_state(result: dict[str, Any], view: dict[str, Any], path: str, prese
 VIEWS = {"claude": claude_view, "codex": codex_view, "copilot": copilot_view, "cursor": cursor_view, "gemini": gemini_view}
 
 
+def build_view(agent: str, files: Files, start: str) -> dict[str, Any]:
+    """The agent's view as plain data. If a folder on the way to `start` was not fully listed, it may hold a
+    file that hides the others, so nothing about this view is certain."""
+    inventory = files.inventory
+    whole = not (inventory["truncated"] or inventory["unlisted"])
+    view = VIEWS[agent](files, start)
+    for folder in chain(start):
+        for place in (folder, *(join(folder, d) for d in (".claude", ".cursor", ".github", ".gemini", ".codex"))):
+            exists = place == "" or place in inventory["dirs"]
+            if place in inventory["linked"] or (exists and place not in inventory["listed"]) or (place == folder and not exists and not whole):
+                view.folders_known = False
+    return view.as_dict()
+
+
 def instruction_files(files: Files) -> list[str]:
     """Every file in the project that at least one supported agent might read."""
     return sorted({*files.named(*KNOWN_NAMES), *files.under(".cursor/rules", ".mdc", ".md"),
                    *files.under(".github/instructions", ".md"),
-                   *(p for p in files.present if "/.claude/rules/" in "/" + p and p.endswith(".md")),
+                   *files.claude_rules,
                    *(p for p in (".cursorrules", ".github/copilot-instructions.md") if p in files.present)})

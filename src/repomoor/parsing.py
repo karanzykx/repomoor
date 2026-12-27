@@ -34,11 +34,25 @@ def json_depth_exceeds(text: str, limit: int = MAX_JSON_DEPTH) -> bool:
     return False
 
 
-def parse_json(text: str) -> tuple[Any, str | None]:
-    """Return (value, None) or (None, issue) with issue in {'too-deep', 'invalid-json'}."""
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise _DuplicateKey
+    return found
+
+
+def parse_json(text: str, unique_keys: bool = False) -> tuple[Any, str | None]:
+    """Return (value, None) or (None, issue) with issue in {'too-deep', 'invalid-json', 'duplicate-key'}.
+    With `unique_keys` an object that repeats a key is refused; JSON would silently keep the last one."""
     if json_depth_exceeds(text):
         return None, "too-deep"
     try:
-        return json.loads(text), None
+        return json.loads(text, object_pairs_hook=_no_duplicates if unique_keys else None), None
+    except _DuplicateKey:
+        return None, "duplicate-key"
     except (ValueError, RecursionError):
         return None, "invalid-json"

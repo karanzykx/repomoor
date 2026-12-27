@@ -18,3 +18,12 @@ python3 repomoor.py /tmp/repomoor-demo --apply --integrate --json
 ```
 
 `/tmp` is a POSIX example; use a different disposable directory on Windows.
+
+## A change that breaks what agents are told
+
+`context_regression.py` builds a small monorepo in a temporary folder, applies a change that passes the project's tests, shows what
+RepoMoor reports, and repairs it. It needs only Python.
+
+```bash
+python3 examples/context_regression.py
+```

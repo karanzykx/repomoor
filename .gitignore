@@ -11,7 +11,8 @@ dist/
 htmlcov/
 
 # Generated data from running RepoMoor on this source repository
-.repomoor/
+.repomoor/*
+!.repomoor/contracts.json
 
 # Private working notes (kept local, not published)
 notes/
