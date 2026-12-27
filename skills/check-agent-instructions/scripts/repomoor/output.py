@@ -61,27 +61,63 @@ def compare_report(result: dict[str, Any]) -> str:
     out = ["RepoMoor: what this change does to agent instructions", ""]
     quiet = []
     for agent in result["agents"]:
-        moved = agent["lost"] or agent["removed"] or agent["gained"]
         delta = agent["tokens_after"] - agent["tokens_before"]
-        if not moved and not delta:
+        if not agent["transitions"] and not delta:
             quiet.append(agent["name"])
             continue
         out.append(f"{agent['name']}: about {agent['tokens_before']:,} -> {agent['tokens_after']:,} tokens every session ({delta:+,})")
-        out += [f"  + {p}  now loaded" for p in agent["gained"]]
-        out += [f"  x {x['path']}  no longer loaded: {x['why']}" for x in agent["lost"]]
-        out += [f"  - {p}  deleted" for p in agent["removed"]]
+        out += [_transition(t) for t in agent["transitions"][:MAX_LISTED]]
+        if len(agent["transitions"]) > MAX_LISTED:
+            out.append(f"    {len(agent['transitions']) - MAX_LISTED} more (--json lists them)")
         out.append("")
     if quiet:
         out += ["No change for " + ", ".join(quiet) + ".", ""]
     if result["new"]:
         out += ["New problems", "", *_finding_lines(result["new"]), ""]
+    for title, kinds in (("Got worse", ("worsened", "severity-raised")), ("Got better", ("improved", "severity-lowered"))):
+        items = [c for c in result["changed"] if c["change"] in kinds]
+        if items:
+            out += [title, ""]
+            for item in items:
+                out += _finding_lines([item["finding"]])
+                if item["before"]["measure"] and item["change"] in ("worsened", "improved"):
+                    now = item["finding"]["measure"]
+                    out.append(f"        Before: {item['before']['measure']['value']:,} {now['unit']}. Now: {now['value']:,}. Limit: {now['limit']:,}.")
+            out.append("")
     if result["fixed"]:
         out += ["Fixed", ""] + [f"  {f['path'] + '  ' if f['path'] else ''}{f['message']}  [{f['code']}]" for f in result["fixed"]] + [""]
+    if result["completeness"]["status"] == "partial":
+        out += ["Not verified", ""]
+        out += [f"  {r['side']}: {r['path'] + ': ' if r['path'] else ''}{r['message']}" for r in result["completeness"]["reasons"][:MAX_LISTED]]
+        out += [f"  {u['path'] + ': ' if u['path'] else ''}{u['message']}" for u in result["unverified"][:MAX_LISTED]]
+        hidden = max(0, len(result["completeness"]["reasons"]) - MAX_LISTED) + max(0, len(result["unverified"]) - MAX_LISTED)
+        out += [f"  {hidden} more (--json lists them)"] * bool(hidden) + [""]
     counts = result["counts"]
-    out.append(f"{counts['error']} new error(s), {counts['warning']} new warning(s), {counts['note']} new note(s), {len(result['fixed'])} fixed.")
-    if result["scan_truncated"]:
-        out.append("The project is very large and was only partly scanned, so missing-path checks were skipped.")
+    out.append(f"{counts['error']} new error(s), {counts['warning']} new warning(s), {counts['note']} new note(s), {result['existing']} unchanged, {len(result['fixed'])} fixed.")
+    partly = " Some of it could not be verified, see above."
+    out.append({"regressed": f"Result: this change adds or worsens {result['regressions']} problem(s)." + (partly if result["completeness"]["status"] == "partial" else ""),
+                "incomplete": "Result: no new problem was found, but the comparison is incomplete.",
+                "clean": "Result: this change adds no problems."}[result["status"]])
     return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
+
+
+MAX_LISTED = 20
+
+
+def _transition(item: dict[str, Any]) -> str:
+    why = f": {item['why']}" if item["why"] else ""
+    after = {"always": ("+", "now loaded every session"), "conditional": ("~", "now loaded only when relevant"), "not_loaded": ("x", "no longer loaded" + why),
+             "absent": ("-", "deleted"), "unknown": ("?", "not known whether it still loads")}
+    mark, text = after[item["after"]]
+    if item["before"] in ("absent", "unknown") and item["after"] == "not_loaded":
+        text = "not loaded" + why
+    return f"  {mark} {item['path']}  {text}"
+
+
+def ci_report(text: str, annotations: str, token: str) -> str:
+    """Everything a CI log needs from one analysis. The report quotes file names and other text from the
+    repository, so GitHub is told to ignore commands until it sees the token, which the caller makes up per run."""
+    return "\n".join([f"::stop-commands::{token}", text, f"::{token}::"] + ([annotations] if annotations else []))
 
 
 def _finding_lines(findings: list[dict[str, Any]]) -> list[str]:

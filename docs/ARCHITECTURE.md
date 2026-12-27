@@ -20,6 +20,10 @@ flowchart LR
 
 - `loading.py` holds every vendor rule as one small function per agent. `DOCS` links the source and `VERIFIED` says when it was last checked. `docs/AGENT_FILES.md` is the same information in prose; tests keep the links, the date and the finding codes in step.
 - `checks.py` prefers silence to a guess. A path is reported only if the text presents it as existing, it is not ignored or generated, and nothing in the tree matches it. `test_quiet_when_it_cannot_be_sure` lists the real false alarms that shaped this.
+- **Loading states.** `loading.loading_state` gives one of `always`, `conditional`, `not_loaded`, `absent` or `unknown` for a file and an agent. `unknown` covers a cut-off scan, a folder that could not be listed, a file that could not be read, and a link that is not followed. `completeness` in every result lists those reasons.
+- **Identity.** `checks.identity` is code, agent, path, subject and scope. Messages, line numbers and sizes are never part of it. The Codex limit is about the whole chain of files, so its path is left out.
+- **Comparison.** `compare.py` is pure. It sorts findings into new, fixed, changed and unverified, and agents' files into state changes. A problem that already existed counts as worse only when its size moves enough (`MATERIAL`): 10% and 1 KiB for the Codex limit, 25% and 50 lines for long files. One lost file gives one finding per cause; a loss is left out only if a new finding names the same cause for the same agent. The result is `regressed`, `incomplete` or `clean`, and never `clean` when something could not be checked.
+- **GitHub Action.** `scripts/action.sh` picks the version to compare with, prepares both folders and starts RepoMoor once. That run prints the report and the annotations; its exit status decides the job. Git runs only there, never in `src/`.
 - Finding codes (`FINDING_CODES`) and `schema_version` are part of the JSON contract. Codes are never renamed.
 - `skills/check-agent-instructions/scripts` is a copy of `src/repomoor`, because skills are installed as a folder on their own. `scripts/sync-skill.py` makes it and a test fails if it is stale.
 
@@ -50,7 +54,7 @@ flowchart LR
 | `inventory.py` | One bounded walk for the agent check, `.gitignore` matching | `fs`, `scanner` |
 | `loading.py` | What each agent reads: vendor rules, imports, front matter | `fs`, `parsing` |
 | `checks.py` | `FINDING_CODES` and all findings | `fs`, `inventory`, `loading`, `parsing`, `scanner` |
-| `compare.py` | Differences between two check results; pure, no I/O | none |
+| `compare.py` | Differences between two check results; pure, no I/O | `checks`, `loading` |
 | `output.py` | Text report and GitHub annotations | none |
 | `starter.py` | Draft `AGENTS.md` from verified commands | `checks`, `fs`, `loading`, `parsing` |
 | `scanner.py` | `enumerate_repo`, `project_signals`, known paths/keywords | `constants`, `fs`, `parsing` |

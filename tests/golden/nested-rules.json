@@ -527,12 +527,14 @@
     "agents": [
      {
       "always": [],
+      "contents_known": true,
       "docs": "https://code.claude.com/docs/en/memory",
       "estimated_tokens": 0,
       "id": "claude",
       "name": "Claude Code",
       "not_read": [],
       "note": "",
+      "uncertain": [],
       "when_relevant": [
        {
         "path": "apps/web/AGENTS.md",
@@ -542,27 +544,32 @@
      },
      {
       "always": [],
+      "contents_known": true,
       "docs": "https://developers.openai.com/codex/guides/agents-md",
       "estimated_tokens": 0,
       "id": "codex",
       "name": "Codex",
       "not_read": [
        {
+        "cause": "",
         "path": "apps/web/AGENTS.md",
         "why": "only read when Codex is started in apps/web/ or deeper"
        }
       ],
       "note": "",
+      "uncertain": [],
       "when_relevant": []
      },
      {
       "always": [],
+      "contents_known": true,
       "docs": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions",
       "estimated_tokens": 0,
       "id": "copilot",
       "name": "GitHub Copilot (CLI and cloud agent)",
       "not_read": [],
       "note": "Copilot Chat in VS Code reads less: copilot-instructions.md, .github/instructions and AGENTS.md.",
+      "uncertain": [],
       "when_relevant": [
        {
         "path": "apps/web/AGENTS.md",
@@ -572,12 +579,14 @@
      },
      {
       "always": [],
+      "contents_known": true,
       "docs": "https://cursor.com/docs/rules",
       "estimated_tokens": 0,
       "id": "cursor",
       "name": "Cursor",
       "not_read": [],
       "note": "",
+      "uncertain": [],
       "when_relevant": [
        {
         "path": "apps/web/AGENTS.md",
@@ -587,15 +596,22 @@
      },
      {
       "always": [],
+      "contents_known": true,
       "docs": "https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md",
       "estimated_tokens": 0,
       "id": "gemini",
       "name": "Gemini CLI",
       "not_read": [],
       "note": "",
+      "uncertain": [],
       "when_relevant": []
      }
     ],
+    "completeness": {
+     "files_known": true,
+     "reasons": [],
+     "status": "complete"
+    },
     "counts": {
      "error": 0,
      "note": 0,
@@ -608,8 +624,11 @@
       "fix": "Rename it to packages/core/CLAUDE.md",
       "level": "warning",
       "line": 0,
+      "measure": null,
       "message": "claude.md should be spelled CLAUDE.md. Agents on Linux will not find it.",
-      "path": "packages/core/claude.md"
+      "path": "packages/core/claude.md",
+      "scope": "",
+      "subject": ""
      }
     ],
     "instruction_files": [

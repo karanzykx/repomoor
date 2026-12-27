@@ -12,12 +12,14 @@ from typing import Any
 
 from .fs import read_bounded
 from .inventory import is_ignored
-from .loading import (CLAUDE_FILES, NAMES, VIEWS, Files, View, chain, codex_settings, expand, fenced_lines, frontmatter,
+from .loading import (CLAUDE_FILES, KNOWN_NAMES, NAMES, RULE_FOLDERS, VIEWS, Files, View, chain, codex_settings, expand, fenced_lines, frontmatter,
                       imports_of, instruction_files, join, split_code)
 from .parsing import parse_json
 from .scanner import SKIP_DIRS
 
 LEVELS = ("error", "warning", "note")
+# Findings that depend on having seen the whole project.
+NEEDS_FULL_SCAN = {"missing-path", "missing-script", "missing-make-target"}
 # Stable codes: part of the JSON contract. Add new ones, never rename.
 FINDING_CODES = {
     "agent-reads-nothing": "The repository has instructions, but not in a file this agent reads.",
@@ -51,13 +53,25 @@ LINK = re.compile(r"\]\(<?([^()<>\s#]{1,300})(?:#[^()<>\s]{0,300})?>?\)")
 RUN = re.compile(r"\b(npm|pnpm|yarn|bun) run ([A-Za-z0-9][\w:.-]*)(?![\w:.*<{/$-])")
 MAKE = re.compile(r"(?:^|&&|;|\$ )[ \t]*make ([A-Za-z][\w.-]*)(?![\w=*<{/$.-])")
 PM_USE = re.compile(r"(?:^|&&|;|\$ )[ \t]*(npm|pnpm|yarn|bun) (?:install|i|ci)[ \t]*(?=$|&&|;|#)")
-MAX_FINDINGS_PER_FILE = 25
+MAX_FINDINGS_PER_FILE = 200
 MAX_LINE = 4000  # no real instruction line is longer; every check on a line is at least linear in its length
 
 
-def finding(level: str, code: str, path: str, message: str, fix: str = "", line: int = 0, agent: str = "") -> dict[str, Any]:
+def finding(level: str, code: str, path: str, message: str, fix: str = "", line: int = 0, agent: str = "",
+            subject: str = "", measure: tuple[int, int, str] | None = None) -> dict[str, Any]:
+    """`subject` is what the finding is about inside `path`: a mentioned path, a script, another file.
+    With code, agent, path and scope it identifies the finding; see `identity`. `measure` is (value, limit, unit)."""
     assert level in LEVELS and code in FINDING_CODES, code
-    return {"level": level, "code": code, "path": path, "line": line, "agent": agent, "message": message, "fix": fix}
+    return {"level": level, "code": code, "path": path, "line": line, "agent": agent, "message": message, "fix": fix,
+            "subject": subject, "scope": "",
+            "measure": {"value": measure[0], "limit": measure[1], "unit": measure[2]} if measure else None}
+
+
+def identity(item: dict[str, Any]) -> tuple[str, str, str, str, str]:
+    """Stable across versions of a project: never the message, the line or a measured size."""
+    # The Codex limit is about the whole chain of files, so the file that happens to be last is not part of it.
+    path = "" if item["code"] == "over-codex-limit" else item["path"]
+    return item["code"], item["agent"], path, item["subject"], item["scope"]
 
 
 def _visible(text: str) -> str:
@@ -106,7 +120,7 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
             if _visible(ours) == _visible(theirs) or _similar(ours, theirs):
                 found.append(finding("warning", "duplicate-instructions", blocker,
                                      f"{blocker} repeats {shared_file}. The two copies will drift apart as people edit one of them.",
-                                     f"Keep the text in {shared_file} and reduce {blocker} to the line {line}", agent="claude"))
+                                     f"Keep the text in {shared_file} and reduce {blocker} to the line {line}", agent="claude", subject=shared_file))
                 continue
             told = "AGENTS.md" in theirs
             private = blocker.endswith("CLAUDE.local.md")
@@ -115,20 +129,20 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
                 message += f" {blocker} mentions AGENTS.md in words, so Claude sees it only if it decides to open the file."
             if private:
                 message += " It is a personal file, so this affects only people who have one."
-            found.append(finding("warning", "agents-md-hidden", blocker, message, f"Add the line {line} to {blocker}", agent="claude"))
+            found.append(finding("warning", "agents-md-hidden", blocker, message, f"Add the line {line} to {blocker}", agent="claude", subject=shared_file))
     if "codex" in ids:
         view = ids["codex"]
         for folder in folders:
             override, plain = join(folder, "AGENTS.override.md"), join(folder, "AGENTS.md")
             if view.has(override) and plain in files.present:
                 found.append(finding("warning", "override-hides-agents-md", override, f"Codex reads {override} and skips {plain}.",
-                                     f"Delete {override} once the override is no longer needed", agent="codex"))
+                                     f"Delete {override} once the override is no longer needed", agent="codex", subject=plain))
         limit, _ = codex_settings(files)
-        total = sum(x["bytes"] for x in view.loads)
+        total = view.chain_bytes
         if total > limit:
-            found.append(finding("error", "over-codex-limit", view.loads[-1]["path"],
+            found.append(finding("error", "over-codex-limit", view.chain_end,
                                  f"Codex stops at {limit:,} bytes and these files add up to {total:,}, so the end is lost.",
-                                 "Shorten the files, or move part of them into subfolders", agent="codex"))
+                                 "Shorten the files, or move part of them into subfolders", agent="codex", measure=(total, limit, "bytes")))
     seen: set[str] = set()
     for view in views:
         for item in view.loads:
@@ -136,7 +150,7 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
                 seen.add(item["path"])
                 found.append(finding("note", "long-always-loaded", item["path"],
                                      f"{item['lines']} lines (about {item['tokens']:,} tokens) go into every Claude Code session. Anthropic suggests staying under 200 lines.",
-                                     "Move parts that matter for some files only into .claude/rules/ with a paths: header"))
+                                     "Move parts that matter for some files only into .claude/rules/ with a paths: header", measure=(item["lines"], 200, "lines")))
         for item in view.unread:
             if ".cursor/rules/" in item["path"] or ".github/instructions/" in item["path"]:
                 found.append(finding("warning", "rule-never-loads", item["path"], f"{NAMES[view.agent]} does not load this file: {item['why']}.", agent=view.agent))
@@ -294,16 +308,16 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
                 wording[line] = len(text_of_line) > MAX_LINE or bool(HEDGED.search(text_of_line))
             return wording[line]
 
-        def report(level: str, code: str, key: str, message: str, fix: str, line: int) -> None:
-            if key not in reported:
-                reported.add(key)
-                out.append(finding(level, code, rel, message, fix, line))
+        def report(level: str, code: str, subject: str, message: str, fix: str, line: int) -> None:
+            if code + subject not in reported:
+                reported.add(code + subject)
+                out.append(finding(level, code, rel, message, fix, line, subject=subject))
 
         if posixpath.basename(rel) in KNOWN_IMPORTERS:
             for line, written, target in imports_of(files, rel):
                 looks_like_file = written.lower().endswith((".md", ".mdc", ".txt"))
                 if target and looks_like_file and not paths.exists(target):
-                    report("error", "broken-import", "@" + written, f"@{written} does not exist, so nothing is imported.", "Fix the path or remove the import", line)
+                    report("error", "broken-import", written, f"@{written} does not exist, so nothing is imported.", "Fix the path or remove the import", line)
         settled: set[str] = set()  # paths that exist or are none of our business, wherever they are mentioned
         for line, claim, is_link in path_claims(text):
             if claim in settled:
@@ -333,26 +347,41 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
             report("warning", "missing-path", clean, f"{claim} does not exist.", paths.moved(clean, base) or "Update or remove the reference", line)
             settled.add(claim)
         for line, code in all_code[rel]:
-            if packages:
+            if packages and not inventory["truncated"]:
                 for match in RUN.finditer(code):
                     tool, name = match.groups()
                     binary = tool != "npm" and (name in deps or "." in name or not scripts)
                     if name not in scripts and not binary and not hedged(line):
-                        report("error", "missing-script", "run " + name, f"`{tool} run {name}` will fail: no package.json here has a {name} script.",
+                        report("error", "missing-script", name, f"`{tool} run {name}` will fail: no package.json here has a {name} script.",
                                _closest(name, scripts), line)
-            if goals is not None:
+            if goals is not None and not inventory["truncated"]:
                 for match in MAKE.finditer(code):
                     if match.group(1) not in goals and not hedged(line):
-                        report("error", "missing-make-target", "make " + match.group(1), f"`make {match.group(1)}` will fail: no Makefile here has that target.",
+                        report("error", "missing-make-target", match.group(1), f"`make {match.group(1)}` will fail: no Makefile here has that target.",
                                _closest(match.group(1), goals), line)
         if len(managers) == 1 and base == "":
             actual = next(iter(managers))
             uses = [(line, m.group(1)) for line, code in all_code[rel] for m in PM_USE.finditer(code)]
             wrong = [(line, pm) for line, pm in uses if pm != actual and not hedged(line)]
             if wrong and all(pm != actual for _, pm in uses):
-                report("warning", "wrong-package-manager", "pm", f"This tells agents to use {wrong[0][1]}, but the project uses {actual}.", f"Use {actual} in the commands", wrong[0][0])
+                report("warning", "wrong-package-manager", wrong[0][1], f"This tells agents to use {wrong[0][1]}, but the project uses {actual}.", f"Use {actual} in the commands", wrong[0][0])
         found += out[:MAX_FINDINGS_PER_FILE]
+        if len(out) > MAX_FINDINGS_PER_FILE or len(reported) >= MAX_FINDINGS_PER_FILE:
+            files.capped.add(rel)
     return found
+
+
+def completeness(files: Files, inventory: dict[str, Any]) -> dict[str, Any]:
+    """What was not looked at. Nothing may be called absent, fixed or verified on the strength of it."""
+    reasons = []
+    if inventory["truncated"]:
+        reasons.append({"code": "scan-truncated", "path": "", "message": "The project is larger than the scan limits."})
+    reasons += [{"code": "folder-unreadable", "path": p, "message": "The folder could not be listed."} for p in inventory["unlisted"][:20]]
+    reasons += [{"code": "file-unreadable", "path": p, "message": f"The file could not be read ({why})."} for p, why in sorted(files.issues.items())]
+    reasons += [{"code": "too-many-findings", "path": p, "message": f"Only the first {MAX_FINDINGS_PER_FILE} findings are listed."} for p in sorted(files.capped)]
+    reasons += [{"code": "link-not-followed", "path": p, "message": "An instruction file or folder is a link that is not followed."}
+                for p in sorted(files.linked) if posixpath.basename(p) in KNOWN_NAMES or ("/" + p).endswith(tuple("/" + r for r in RULE_FOLDERS))]
+    return {"status": "partial" if reasons else "complete", "files_known": not (inventory["truncated"] or inventory["unlisted"]), "reasons": reasons}
 
 
 KNOWN_IMPORTERS = {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "GEMINI.md"}
@@ -371,7 +400,10 @@ def check(root: Path, inventory: dict[str, Any], start: str, agents: list[str], 
     everything = instruction_files(files)
     imported = [p for rel in everything if posixpath.basename(rel) in KNOWN_IMPORTERS for p in expand(files, rel)[1:] if p.endswith((".md", ".mdc", ".txt"))]
     findings = visibility_findings(files, views, start, chosen) + truth_findings(files, inventory, list(dict.fromkeys(everything + imported)))
+    for item in findings:
+        if item["agent"]:
+            item["scope"] = start or "."  # where the agent was started decides what it reads
     findings.sort(key=lambda f: (LEVELS.index(f["level"]), f["path"], f["line"], f["code"]))
     return {"instruction_files": everything, "agents": [v.as_dict() for v in views], "findings": findings,
             "counts": {level: sum(f["level"] == level for f in findings) for level in LEVELS},
-            "scan_truncated": inventory["truncated"]}
+            "scan_truncated": inventory["truncated"], "completeness": completeness(files, inventory)}

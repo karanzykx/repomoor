@@ -88,10 +88,13 @@ jobs:
 ```
 
 ```text
-Claude Code: about 520 -> 14 tokens every session (-506)
-  + CLAUDE.md  now loaded
+Claude Code: about 16 -> 3 tokens every session (-13)
   x AGENTS.md  no longer loaded: CLAUDE.md exists, so Claude Code reads that instead
+  + CLAUDE.md  now loaded every session
 ```
+
+If the version before the change is not available, the Action lists every problem and says that nothing was compared.
+Set `missing-base: fail` to fail the job instead.
 
 ## What it finds
 

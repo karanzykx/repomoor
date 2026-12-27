@@ -45,6 +45,7 @@ def take_inventory(root: Path) -> dict[str, Any]:
     files: list[str] = []
     dirs: set[str] = set()
     linked_dirs: list[str] = []
+    unlisted: list[str] = []
     truncated = False
     queue: collections.deque[tuple[str, int]] = collections.deque([("", 0)])
     while queue:
@@ -58,6 +59,7 @@ def take_inventory(root: Path) -> dict[str, Any]:
                         break
                     entries.append(entry)
         except OSError:
+            unlisted.append(rel_dir or ".")
             continue
         for entry in sorted(entries, key=lambda e: e.name):
             rel = f"{rel_dir}/{entry.name}" if rel_dir else entry.name
@@ -85,4 +87,4 @@ def take_inventory(root: Path) -> dict[str, Any]:
         if len(files) >= MAX_FILES:
             truncated = truncated or bool(queue)
             break
-    return {"files": files, "dirs": dirs, "linked": linked_dirs, "ignore": patterns, "truncated": truncated}
+    return {"files": files, "dirs": dirs, "linked": linked_dirs, "ignore": patterns, "truncated": truncated, "unlisted": unlisted}
