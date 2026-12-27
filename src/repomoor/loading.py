@@ -30,6 +30,9 @@ NAMES = {
 CODEX_LIMIT = 32 * 1024
 CLAUDE_HOPS = 4
 CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
+RULE_FOLDERS = (".claude/rules", ".cursor/rules", ".github/instructions")
+# How a file reaches an agent. "unknown" is never a synonym for "fine": it means the files do not settle it.
+STATES = ("always", "conditional", "not_loaded", "absent", "unknown")
 KNOWN_NAMES = ("AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md")
 
 FENCE = re.compile(r"^[ \t]{0,3}(```+|~~~+)")
@@ -106,7 +109,9 @@ class Files:
     def __init__(self, root: Path, inventory: dict[str, Any]) -> None:
         self.root = root
         self.present = set(inventory["files"])
+        self.linked = set(inventory["linked"])  # links to folders, to nothing, or out of the project: never followed
         self.issues: dict[str, str] = {}
+        self.capped: set[str] = set()
         self._text: dict[str, str] = {}
 
     def text(self, rel: str) -> str:
@@ -182,7 +187,11 @@ class View:
         self.loads: list[dict[str, Any]] = []
         self.later: list[dict[str, str]] = []
         self.unread: list[dict[str, str]] = []
+        self.uncertain: list[dict[str, str]] = []
         self.note = ""
+        self.contents_known = True
+        self.chain_bytes = 0  # Codex only: size of every file in its chain, and the last of them
+        self.chain_end = ""
         self._real: set[str] = set()
 
     def load(self, rel: str, via: str = "") -> None:
@@ -191,9 +200,13 @@ class View:
             return
         self._real.add(real)
         text = self.files.text(rel)
+        if rel in self.files.issues:  # the agent may well read it; what it says, and what it imports, is not known
+            self.contents_known = False
+            self.doubt(rel, f"RepoMoor could not read it ({self.files.issues[rel]})")
         body = strip_comments(text) if self.agent == "claude" else text
         self.loads.append({"path": rel, "via": via, "lines": len(text.splitlines()),
-                           "bytes": len(text.encode("utf-8")), "tokens": (len(body) + 3) // 4})
+                           "bytes": len(text.encode("utf-8")), "tokens": (len(body) + 3) // 4,
+                           "resolves_to": real, "cut_off": False})
 
     def load_expanded(self, rel: str) -> None:
         first, *rest = expand(self.files, rel)
@@ -208,13 +221,17 @@ class View:
         if not self.has(rel):
             self.later.append({"path": rel, "when": when})
 
-    def skip(self, rel: str, why: str) -> None:
+    def skip(self, rel: str, why: str, cause: str = "") -> None:
+        """`cause` is the file responsible, when there is one."""
         if not self.has(rel):
-            self.unread.append({"path": rel, "why": why})
+            self.unread.append({"path": rel, "why": why, "cause": cause})
+
+    def doubt(self, rel: str, why: str) -> None:
+        self.uncertain.append({"path": rel, "why": why})
 
     def as_dict(self) -> dict[str, Any]:
         return {"id": self.agent, "name": NAMES[self.agent], "docs": DOCS[self.agent], "note": self.note,
-                "always": self.loads, "when_relevant": self.later, "not_read": self.unread,
+                "always": self.loads, "when_relevant": self.later, "not_read": self.unread, "uncertain": self.uncertain, "contents_known": self.contents_known,
                 "estimated_tokens": sum(x["tokens"] for x in self.loads)}
 
 
@@ -246,13 +263,16 @@ def claude_view(files: Files, start: str) -> View:
     for rel in files.named("CLAUDE.md", "CLAUDE.local.md"):
         if below(rel, start, folders) and "/.claude/" not in "/" + rel:
             view.add_later(rel, _in_folder(rel))
+    unclear = [] if blockers else [join(d, n) for d in folders for n in CLAUDE_FILES if join(d, n) in files.linked]
     for rel in files.named("AGENTS.md"):
+        if unclear:  # that file may exist for Claude, which would hide every AGENTS.md
+            view.doubt(rel, f"{unclear[0]} is a link that RepoMoor does not follow")
         if blockers:
-            view.skip(rel, f"{blockers[0]} exists, so Claude Code reads that instead")
+            view.skip(rel, f"{blockers[0]} exists, so Claude Code reads that instead", blockers[0])
         elif below(rel, start, folders) and "/.claude/" not in "/" + rel:
             home = posixpath.dirname(rel)
             if any(join(home, n) in files.present for n in CLAUDE_FILES):
-                view.skip(rel, f"{home}/ has its own CLAUDE.md file")
+                view.skip(rel, f"{home}/ has its own CLAUDE.md file", next(join(home, n) for n in CLAUDE_FILES if join(home, n) in files.present))
             else:
                 view.add_later(rel, _in_folder(rel))
     if not blockers and view.loads:
@@ -270,15 +290,29 @@ def codex_settings(files: Files) -> tuple[int, list[str]]:
 
 def codex_view(files: Files, start: str) -> View:
     view, folders = View("codex", files), chain(start)
-    _, fallbacks = codex_settings(files)
+    limit, fallbacks = codex_settings(files)
+    used = 0
     for folder in folders:
         candidates = [join(folder, n) for n in ("AGENTS.override.md", "AGENTS.md", *fallbacks) if join(folder, n) in files.present]
-        chosen = next((c for c in candidates if files.text(c).strip()), None)
+        chosen = next((c for c in candidates if files.text(c).strip() or c in files.issues), None)
         if chosen:
-            view.load(chosen)
+            size = len(files.text(chosen).encode("utf-8"))
+            if used >= limit:
+                view.skip(chosen, f"files before it already use up Codex's limit of {limit:,} bytes")
+            else:
+                view.load(chosen)
+                if view.loads and view.loads[-1]["path"] == chosen:
+                    view.loads[-1]["cut_off"] = used + size > limit
+            used += size
+            view.chain_end = chosen
+        view.chain_bytes = used
         for other in candidates:
             if other != chosen:
-                view.skip(other, f"{chosen} takes its place" if chosen else "the file is empty")
+                view.skip(other, f"{chosen} takes its place" if chosen else "the file is empty", chosen or "")
+        for name in ("AGENTS.override.md", "AGENTS.md"):
+            if join(folder, name) in files.linked:
+                view.doubt(join(folder, "AGENTS.md"), f"{join(folder, name)} is a link that RepoMoor does not follow")
+                break
     for rel in files.named("AGENTS.md", "AGENTS.override.md"):
         if below(rel, start, folders) and "/.claude/" not in "/" + rel:
             view.skip(rel, f"only read when Codex is started in {posixpath.dirname(rel)}/ or deeper")
@@ -364,6 +398,22 @@ def gemini_view(files: Files, start: str) -> View:
     if "AGENTS.md" in files.present:
         view.skip("AGENTS.md", "Gemini CLI looks for " + ", ".join(names) + " unless context.fileName says otherwise")
     return view
+
+
+def loading_state(result: dict[str, Any], view: dict[str, Any], path: str, present: set[str]) -> str:
+    """One of STATES for `path` in one agent's view. `present` lists the project's files."""
+    if any(path == x["path"] for x in view["uncertain"]):
+        return "unknown"
+    if any(path in (x["path"], x["resolves_to"]) for x in view["always"]):
+        return "always"
+    if any(path == x["path"] for x in view["when_relevant"]):
+        return "conditional"
+    if not view["contents_known"]:
+        return "unknown"  # a file RepoMoor could not read may import it
+    if path in present:
+        return "not_loaded"
+    # Not seen is only the same as not there when everything was looked at.
+    return "absent" if result["completeness"]["files_known"] else "unknown"
 
 
 VIEWS = {"claude": claude_view, "codex": codex_view, "copilot": copilot_view, "cursor": cursor_view, "gemini": gemini_view}

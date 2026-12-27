@@ -5,7 +5,11 @@ All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and out
 ## [0.3.0] - Unreleased
 
 - **New: `repomoor compare BEFORE [AFTER]`.** Shows what a change does to agent instructions: which agents gain or lose files, the change in estimated tokens, new problems and fixed ones. Older problems are left out.
-- **GitHub Action:** on pull requests it now reports only what the change makes worse or better, so a project with old findings can start using it. Set `compare: "false"` to check everything.
+- Comparisons match findings by what they are about, never by their wording, so problems whose names differ only in a number stay apart. An existing problem that grows a lot is reported as worse, and agents are matched by name.
+- Each agent's files now have a loading state: `always`, `conditional`, `not_loaded`, `absent` or `unknown`. Whatever a scan could not settle is listed as not verified instead of deleted or fixed.
+- JSON results gained `completeness`, and findings gained `subject`, `scope` and `measure`. No field was removed.
+- A Codex instruction file that starts after the size limit is used up is now shown as not loaded.
+- **GitHub Action:** on pull requests it now reports only what the change makes worse or better, so a project with old findings can start using it. Set `compare: "false"` to check everything. It runs RepoMoor once, names the version it compared with, checks its inputs, and has a `mode` output. `missing-base: fail` fails the job when there is nothing to compare with.
 - **Fixed:** a very large or deliberately hostile instruction file could make the check take minutes. It now stays fast.
 
 ## [0.2.0] - 2026-12-27

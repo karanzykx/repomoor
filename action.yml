@@ -17,43 +17,24 @@ inputs:
   strict:
     description: Fail the job on errors or warnings ("true" or "false")
     default: "true"
+  missing-base:
+    description: 'When the version before the change is not available: "report" checks everything and does not fail the job, "fail" fails it'
+    default: "report"
+outputs:
+  mode:
+    description: "comparison, full-check, full-check-instead-of-comparison, comparison-unavailable or failed"
+    value: ${{ steps.check.outputs.mode }}
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: check
+      shell: bash
       env:
         INPUT_PATH: ${{ inputs.path }}
         INPUT_AGENTS: ${{ inputs.agents }}
         INPUT_COMPARE: ${{ inputs.compare }}
         INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_MISSING_BASE: ${{ inputs.missing-base }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      run: |
-        python="$(command -v python3 || command -v python)"
-        run() { "$python" "$GITHUB_ACTION_PATH/repomoor.py" "$@"; }
-        args=()
-        if [ -n "$INPUT_AGENTS" ]; then args+=("--agents=$INPUT_AGENTS"); fi
-        command=(check)
-        folders=("$INPUT_PATH")
-        if [ "$INPUT_COMPARE" = "true" ] && [ -n "$BASE_SHA" ]; then
-          # The default checkout is a merge commit; its first parent is exactly what the change is merged into.
-          git fetch --quiet --no-tags --depth=2 origin "$(git rev-parse HEAD)" 2>/dev/null || true
-          if git rev-parse --quiet --verify "HEAD^2" >/dev/null; then base="$(git rev-parse "HEAD^1")"; else base="$BASE_SHA"; fi
-          git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$base" || true
-          before="$(mktemp -d)/before"
-          if git worktree add --quiet --detach "$before" "$base"; then
-            trap 'git worktree remove --force "$before"' EXIT
-            mkdir -p "$before/$INPUT_PATH"
-            command=(compare)
-            folders=("$before/$INPUT_PATH" "$INPUT_PATH")
-          else
-            # Old problems cannot be told from new ones here, so report them without failing the job.
-            echo "::notice::RepoMoor could not get the base version. It checked everything and will not fail the job."
-            INPUT_STRICT=false
-          fi
-        fi
-        # Report first, then annotations; only the last run decides the result.
-        report="$(run "${command[@]}" ${args[@]+"${args[@]}"} -- "${folders[@]}")"
-        printf '%s\n' "$report"
-        printf '```\n%s\n```\n' "$report" >> "$GITHUB_STEP_SUMMARY"
-        if [ "$INPUT_STRICT" = "true" ]; then args+=(--strict); fi
-        run "${command[@]}" --github ${args[@]+"${args[@]}"} -- "${folders[@]}"
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"

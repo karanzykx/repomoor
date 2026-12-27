@@ -796,7 +796,7 @@ class ModuleBoundaryTests(unittest.TestCase):
     # Internal modules each module may import. cli is the only composition root.
     ALLOWED = {
         "constants": set(), "fs": set(), "parsing": set(), "recommender": set(), "catalog": set(),
-        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing"}, "output": set(), "compare": set(),
+        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing"}, "output": set(), "compare": {"checks", "loading"},
         "checks": {"fs", "inventory", "loading", "parsing", "scanner"}, "starter": {"checks", "fs", "loading", "parsing"},
         "questions": {"parsing"}, "scanner": {"constants", "fs", "parsing"}, "report": {"constants", "fs"},
         "doctor": {"constants", "fs", "parsing"},

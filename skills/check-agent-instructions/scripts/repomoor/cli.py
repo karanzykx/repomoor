@@ -25,7 +25,7 @@ from .doctor import check_project
 from .fs import MAX_MANIFEST_BYTES, is_local_regular_file, local_exists, read_bounded, safe_create, safe_read
 from .inventory import take_inventory
 from .loading import NAMES, VERIFIED, Files, instruction_files
-from .output import compare_report, github_annotations, text_report
+from .output import ci_report, compare_report, github_annotations, text_report
 from .parsing import MAX_JSON_DEPTH, parse_json
 from .questions import (ANSWERS_VERSION_KEY, MAX_ANSWERS_BYTES, QUESTIONS, AnswersError,
                         answers_from_user, choose, load_answers_file)
@@ -60,6 +60,13 @@ def _project(parser: argparse.ArgumentParser, given: str) -> Path:
     if not root.is_dir():
         parser.error("Project path does not exist or is not a directory")
     return root
+
+
+def _token(value: str) -> str:
+    """For the GitHub Action: one run prints the report and the annotations, kept apart by this random word."""
+    if not (16 <= len(value) <= 64 and value.isascii() and value.isalnum()):
+        raise argparse.ArgumentTypeError("must be 16 to 64 letters and digits")
+    return value
 
 
 def _agents(parser: argparse.ArgumentParser, given: str | None) -> list[str]:
@@ -106,22 +113,26 @@ def compare_main(argv: list[str]) -> int:
     form = parser.add_mutually_exclusive_group()
     form.add_argument("--json", action="store_true", help="print the result as JSON")
     form.add_argument("--github", action="store_true", help="print GitHub Actions annotations")
+    form.add_argument("--ci", metavar="TOKEN", type=_token, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     agents = _agents(parser, args.agents)
     before, after = _project(parser, args.before), _project(parser, args.after)
-    inventory = take_inventory(after)
+    inventories = take_inventory(before), take_inventory(after)
     results = [check(root, inv, _start(parser, root, args.start, must_exist=root == after), agents, args.agents is not None)
-               for root, inv in ((before, take_inventory(before)), (after, inventory))]
-    result = compare(results[0], results[1], set(inventory["files"]))
+               for root, inv in zip((before, after), inventories)]
+    result = compare(*results, *(set(inv["files"]) for inv in inventories))
     if args.json:
         print(json.dumps({"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, **result}, indent=2, ensure_ascii=True))
-    elif args.github:
-        lines = github_annotations({"findings": result["new"]}, _checkout_prefix(after))
-        if lines:
+    elif args.github or args.ci:
+        worse = [c["finding"] for c in result["changed"] if c["change"] in ("worsened", "severity-raised")]
+        lines = github_annotations({"findings": result["new"] + worse}, _checkout_prefix(after))
+        if args.ci:
+            print(ci_report(compare_report(result), lines, args.ci))
+        elif lines:
             print(lines)
     else:
         print(compare_report(result))
-    return 1 if args.strict and (result["counts"]["error"] or result["counts"]["warning"]) else 0
+    return 1 if args.strict and result["status"] == "regressed" else 0
 
 
 def check_main(argv: list[str]) -> int:
@@ -140,6 +151,7 @@ def check_main(argv: list[str]) -> int:
     form.add_argument("--json", action="store_true", help="print the full result as JSON")
     form.add_argument("--github", action="store_true", help="print GitHub Actions annotations")
     form.add_argument("--verbose", action="store_true", help="list every file and note")
+    form.add_argument("--ci", metavar="TOKEN", type=_token, help=argparse.SUPPRESS)
     parser.add_argument("--version", action="version", version=VERSION)
     args = parser.parse_args(argv)
     root = _project(parser, args.root)
@@ -151,9 +163,11 @@ def check_main(argv: list[str]) -> int:
     if args.json:
         del result["given"]
         print(json.dumps(result, indent=2, ensure_ascii=True))
-    elif args.github:
+    elif args.github or args.ci:
         lines = github_annotations(result, _checkout_prefix(root))
-        if lines:
+        if args.ci:
+            print(ci_report(text_report(result), lines, args.ci))
+        elif lines:
             print(lines)
     else:
         print(text_report(result, args.verbose))
