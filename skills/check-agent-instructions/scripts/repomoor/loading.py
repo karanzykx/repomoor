@@ -72,6 +72,8 @@ def split_code(text: str) -> tuple[list[str], list[tuple[int, str]]]:
             prose.append("")
             if not FENCE.match(line):
                 code.append((number, line))
+        elif "`" not in line:
+            prose.append(line)
         else:
             code += [(number, m.group(1)) for m in re.finditer(r"`([^`\n]+)`", line)]
             prose.append(re.sub(r"`[^`\n]+`", lambda m: " " * len(m.group(0)), line))
