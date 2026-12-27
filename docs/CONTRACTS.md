@@ -65,7 +65,8 @@ it, for example because the project is larger than the scan limits or a link lea
 `evidence_level` says what a result is based on:
 
 - `predicted`: worked out from the project's files and the vendor's [documented loading rules](AGENT_FILES.md). No agent was run.
-- `observed`: read directly from the project, used only for whether a file exists.
+- `observed`: whether a file exists, read directly from the project; or what an agent reported in an [evidence file](EVIDENCE.md).
+- `synthetic`: from an evidence file that says it was made up for a test.
 - `unavailable`: there is no answer.
 
 | `reason_code` | Meaning |
@@ -79,6 +80,7 @@ it, for example because the project is larger than the scan limits or a link lea
 | `scope-missing` | The folder in `scope` does not exist |
 | `within-budget`, `over-budget` | Estimated startup text against the budget |
 | `not-settled` | Unknown |
+| `reported`, `not-reported`, `evidence-disagrees` | Only with an [evidence file](EVIDENCE.md): the agent reported the file, a complete capture lacks it, or the report contradicts a predicted failure |
 
 | Exit status of `verify` | When |
 |---|---|

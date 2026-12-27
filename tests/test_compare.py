@@ -126,6 +126,13 @@ class SizeTests(Snapshots):
         result, _ = self.snapshot({"AGENTS.md": "x" * (self.LIMIT + 5)})
         self.assertTrue(next(a for a in result["agents"] if a["id"] == "codex")["always"][0]["cut_off"])
 
+    def test_only_the_sum_over_the_limit_is_a_warning(self):
+        """Codex's guide and its settings page disagree on whether the limit is for all files or each one."""
+        half = "x" * 20_000
+        for files, level in (({"AGENTS.md": half, "svc/AGENTS.md": half}, "warning"), ({"AGENTS.md": half * 2, "svc/k": ""}, "error")):
+            result, _ = self.snapshot(files, start="svc")
+            self.assertEqual([f["level"] for f in result["findings"] if f["code"] == "over-codex-limit"], [level])
+
     def test_severity_change(self):
         one, files = self.snapshot({"AGENTS.md": "Edit `src/a.ts`.\n", "src/k": ""})
         two = copy.deepcopy(one)

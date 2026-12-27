@@ -5,6 +5,7 @@
     repomoor verify [PATH]     check the instruction contracts a project declares
     repomoor coverage [PATH]   what loads in each folder that has instructions
     repomoor compare A [B]     what changed between two copies of a project
+    repomoor evidence LOG      turn a Claude Code hook log into an evidence file for verify
     repomoor starter [PATH]    draft a short AGENTS.md from verified commands
     repomoor advise [PATH]     the v0.1 questionnaire about extra tools
 
@@ -26,6 +27,7 @@ from .contracts import DEFAULT_PATH, ContractError, BLOCKING, compare_contracts,
 from .constants import OUTPUT_DIR, VERSION
 from .coverage import coverage, reach
 from .doctor import check_project
+from .evidence import EvidenceError, apply as apply_evidence, from_claude_hook, load as load_evidence, parse_version, read_raw, reconcile
 from .fs import MAX_MANIFEST_BYTES, is_local_regular_file, local_exists, read_bounded, safe_create, safe_read
 from .inventory import take_inventory
 from .loading import NAMES, VERIFIED, Files, instruction_files
@@ -55,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         return compare_main(argv[1:])
     if argv[:1] == ["coverage"]:
         return coverage_main(argv[1:])
+    if argv[:1] == ["evidence"]:
+        return evidence_main(argv[1:])
     if argv[:1] == ["verify"]:
         return verify_main(argv[1:])
     if argv[:1] == ["starter"]:
@@ -205,6 +209,7 @@ def verify_main(argv: list[str]) -> int:
     parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
     parser.add_argument("--contracts", metavar="FILE", help=f"contract file inside the project (default: {DEFAULT_PATH})")
     parser.add_argument("--agents", metavar="LIST", help="only these agents, comma separated: " + ", ".join(NAMES))
+    parser.add_argument("--evidence", metavar="FILE", help="evidence file inside the project, made with repomoor evidence")
     parser.add_argument("--strict", action="store_true", help="use the exit status to report failed, incomplete or missing verification")
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     args = parser.parse_args(argv)
@@ -218,13 +223,52 @@ def verify_main(argv: list[str]) -> int:
     inventory = take_inventory(root)
     files = Files(root, inventory)
     results = evaluate(contracts or [], files, inventory, agents)
+    seen = None
+    if args.evidence:
+        try:
+            seen = reconcile(load_evidence(root, args.evidence), files, {"completeness": completeness(files, inventory)}, agents)
+        except EvidenceError as exc:
+            print(f"repomoor: {exc}. Nothing was verified.", file=sys.stderr)
+            return EXIT_USAGE
+        results = apply_evidence(seen, results, files)
     skipped = sum(len(set(c.get("agents", ())) - set(agents)) for c in contracts or [])
     message = (f"No contracts are configured. Declare them in {DEFAULT_PATH}." if contracts is None else "The contract file lists no contracts." if not contracts
                else "None of the contracts is about the agents given with --agents.")
     result = {"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, "name": root.name or str(root), **summary(results),
-              "message": message if not results else "", "skipped": skipped, "results": results, "completeness": completeness(files, inventory)}
+              "message": message if not results else "", "skipped": skipped, "results": results, "evidence": seen, "completeness": completeness(files, inventory)}
     print(json.dumps(result, indent=2, ensure_ascii=True) if args.json else verify_report(result))
-    return {"pass": 0, "fail": EXIT_FAILED, "incomplete": EXIT_INCOMPLETE, "none": EXIT_NOTHING}[result["status"]] if args.strict else 0
+    code = {"pass": 0, "fail": EXIT_FAILED, "incomplete": EXIT_INCOMPLETE, "none": EXIT_NOTHING}[result["status"]]
+    if seen and code != EXIT_FAILED:
+        surprises = any(c["outcome"] in ("not-predicted", "not-reported") for c in seen["comparisons"])
+        code = EXIT_INCOMPLETE if surprises or not seen["used"] else 0 if code == EXIT_NOTHING else code
+    return code if args.strict else 0
+
+
+def evidence_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="repomoor evidence", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Turn a log of Claude Code's InstructionsLoaded hook into an evidence file. Prints it; writes nothing.\n"
+                    "Only project-relative paths, hashes of instruction files and the time of loading are kept.",
+        epilog="docs/EVIDENCE.md shows how to record the log.")
+    parser.add_argument("log", metavar="LOG", help="file the hook wrote its records to")
+    parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder the session ran in (default: current folder)")
+    parser.add_argument("--agent-version", default="", metavar="TEXT", help='for example "$(claude --version)"')
+    parser.add_argument("--revision", default="", metavar="COMMIT", help="commit the session ran on, for the record; not checked")
+    parser.add_argument("--startup-complete", action="store_true", help="the log holds every file loaded at the start of the last session")
+    args = parser.parse_args(argv)
+    root = _project(parser, args.root)
+    if args.agent_version and parse_version(args.agent_version) is None:
+        parser.error("--agent-version must contain a version such as 2.1.346")
+    try:
+        made, left = from_claude_hook(read_raw(Path(args.log).expanduser()), Path(args.root).expanduser(), Files(root, take_inventory(root)),
+                                                    args.agent_version, args.startup_complete, args.revision)
+    except EvidenceError as exc:
+        print(f"repomoor: {exc}.", file=sys.stderr)
+        return EXIT_USAGE
+    print(json.dumps(made, indent=2, ensure_ascii=True))
+    if any(left.values()):
+        print("repomoor: left out: " + ", ".join(f"{n} {name.replace('_', ' ')}" for name, n in left.items() if n), file=sys.stderr)
+    return 0
 
 
 def _unusable(exc: ContractError) -> int:

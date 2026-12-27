@@ -61,7 +61,7 @@ Do not keep two copies of the same text. They drift apart, and Copilot reads bot
 
 - Walks from the project root down to the folder it was started in. It takes at most one file per folder: `AGENTS.override.md`, then `AGENTS.md`, then any configured fallback names.
 - Does not read `AGENTS.md` files below the starting folder.
-- Stops adding instructions at 32 KiB in total by default (`project_doc_max_bytes`).
+- Stops at 32 KiB by default (`project_doc_max_bytes`). The guide linked below applies the limit to all files together, while the [settings page](https://learn.chatgpt.com/docs/config-file/config-advanced) describes it per file. RepoMoor reports an error if one file is over it and a warning if only the sum is.
 - Source: <https://developers.openai.com/codex/guides/agents-md>
 
 ### GitHub Copilot
@@ -109,7 +109,7 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 | `rule-matches-nothing` | warning | A rule loads only for certain files, and none of its patterns matches a file |
 | `rule-never-loads` | warning | A rule file's name or header keeps it from loading |
 | `name-case` | warning | Wrong upper or lower case, which matters on Linux |
-| `over-codex-limit` | error | The instructions exceed Codex's size limit |
+| `over-codex-limit` | error or warning | The instructions exceed Codex's size limit |
 | `broken-import` | error | An `@import` points to a missing file |
 | `missing-script` | error | A documented npm, pnpm, yarn or bun script does not exist |
 | `missing-make-target` | error | A documented make target does not exist |

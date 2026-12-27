@@ -20,10 +20,11 @@ the team's rules. Unchecked items are not built. Order can change with feedback.
 - [x] Which agents, folders and contracts a changed instruction file touches.
 - [x] Rule patterns (`paths`, `globs`, `applyTo`) that no longer match any file, only where the vendor documents the matching.
 
-## 4. Runtime evidence
+## 4. Runtime evidence (0.3)
 
-- [ ] Read a small, sanitised record of what an agent reports it loaded, and compare it with the prediction.
-- [ ] One adapter, only for a diagnostic the vendor documents.
+- [x] Read a small, sanitised record of what an agent reports it loaded, and compare it with the prediction.
+- [x] One adapter, for Claude Code's documented `InstructionsLoaded` hook.
+- [ ] Try the adapter on logs from live sessions, and publish what differs from the documentation.
 
 ## 5. Behavioural verification
 
