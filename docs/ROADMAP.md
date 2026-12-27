@@ -36,7 +36,7 @@ the team's rules. Unchecked items are not built. Order can change with feedback.
 
 ## Smaller items
 
-- [ ] Publish to PyPI, so `uvx repomoor` works.
+- [x] Published on PyPI, so `uvx repomoor` works.
 - [ ] Windows: junction handling and a race-safe writer.
 - [ ] SARIF output for GitHub code scanning.
 
