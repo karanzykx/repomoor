@@ -336,6 +336,14 @@ class CompareTests(Project):
         code, result = self.compare(self.BASE, {**self.BASE, "AGENTS.md": "New first line.\n\n" + self.BASE["AGENTS.md"], "src/b.ts": ""}, "--strict")
         self.assertEqual((code, result["new"], result["fixed"]), (0, [], []))
 
+    def test_names_that_differ_only_in_a_number_are_different_problems(self):
+        base = {"AGENTS.md": "Edit `src/v1/api.ts`.\nEdit `src/v2/api.ts`.\n", "src/v2/api.ts": ""}
+        _, result = self.compare(base, {"AGENTS.md": base["AGENTS.md"], "src/k.ts": ""})
+        self.assertEqual([f["line"] for f in result["new"]], [2])
+
+    def test_growing_an_already_long_file_is_not_a_new_problem(self):
+        self.assertEqual(self.compare({"AGENTS.md": "x\n" * 300}, {"AGENTS.md": "x\n" * 310})[1]["new"], [])
+
     def test_new_claude_file_hides_shared_instructions(self):
         code, result = self.compare(self.BASE, {**self.BASE, "CLAUDE.md": "Be brief.\n"}, "--strict")
         self.assertEqual(code, 1)
