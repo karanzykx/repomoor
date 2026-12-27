@@ -50,6 +50,7 @@ flowchart LR
 | `inventory.py` | One bounded walk for the agent check, `.gitignore` matching | `fs`, `scanner` |
 | `loading.py` | What each agent reads: vendor rules, imports, front matter | `fs`, `parsing` |
 | `checks.py` | `FINDING_CODES` and all findings | `fs`, `inventory`, `loading`, `parsing`, `scanner` |
+| `compare.py` | Differences between two check results; pure, no I/O | none |
 | `output.py` | Text report and GitHub annotations | none |
 | `starter.py` | Draft `AGENTS.md` from verified commands | `checks`, `fs`, `loading`, `parsing` |
 | `scanner.py` | `enumerate_repo`, `project_signals`, known paths/keywords | `constants`, `fs`, `parsing` |

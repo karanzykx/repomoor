@@ -14,7 +14,8 @@ Unchecked items are planned, not shipped. Issues and feedback change the order.
 ## Next
 
 - [ ] Publish to PyPI, so `uvx repomoor` works.
-- [ ] A baseline file, so a project with old findings can fail CI on new ones only.
+- [x] Pull request check that reports only what a change makes worse (`repomoor compare`).
+- [ ] Compare the predicted files with what an agent reports it really loaded.
 - [ ] More agents, each added only with a vendor document to cite.
 - [ ] Check that `paths`, `globs` and `applyTo` patterns still match at least one file.
 - [ ] Checks for skills: missing descriptions, broken links to bundled files.

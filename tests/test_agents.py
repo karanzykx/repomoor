@@ -316,6 +316,73 @@ class CommandTests(Project):
         self.assertEqual(out.returncode, 0, out.stdout)
 
 
+class CompareTests(Project):
+    BASE = {"AGENTS.md": "Use tabs. Edit `src/api.ts`. See `src/old/gone.ts`.\n", "src/api.ts": "", "package.json": '{"scripts": {"test": "x"}}'}
+
+    def compare(self, before: dict[str, str], after: dict[str, str], *args: str) -> tuple[int, dict]:
+        with tempfile.TemporaryDirectory() as d:
+            for name, files in (("a", before), ("b", after)):
+                self.root = Path(d).resolve() / name
+                self.root.mkdir()
+                self.write(files)
+            out = self.run_cli("compare", str(Path(d) / "a"), str(Path(d) / "b"), "--json", *args)
+            self.assertEqual(out.stderr, "")
+            return out.returncode, json.loads(out.stdout)
+
+    def new(self, before, after, *args):
+        return [(f["code"], f["path"]) for f in self.compare(before, after, *args)[1]["new"] if f["level"] != "note"]
+
+    def test_old_problems_do_not_block_an_unrelated_change(self):
+        code, result = self.compare(self.BASE, {**self.BASE, "AGENTS.md": "New first line.\n\n" + self.BASE["AGENTS.md"], "src/b.ts": ""}, "--strict")
+        self.assertEqual((code, result["new"], result["fixed"]), (0, [], []))
+
+    def test_new_claude_file_hides_shared_instructions(self):
+        code, result = self.compare(self.BASE, {**self.BASE, "CLAUDE.md": "Be brief.\n"}, "--strict")
+        self.assertEqual(code, 1)
+        self.assertEqual([f["code"] for f in result["new"]], ["agents-md-hidden"])  # said once, not twice
+        claude = next(a for a in result["agents"] if a["id"] == "claude")
+        self.assertEqual(([x["path"] for x in claude["lost"]], claude["gained"]), (["AGENTS.md"], ["CLAUDE.md"]))
+
+    def test_code_rename_outdates_the_instructions(self):
+        after = {**self.BASE, "src/http.ts": ""}
+        del after["src/api.ts"]
+        self.assertEqual(self.new(self.BASE, after), [("missing-path", "AGENTS.md")])
+
+    def test_removed_script_outdates_the_instructions(self):
+        base = {**self.BASE, "AGENTS.md": "Run `npm run test`.\n"}
+        self.assertEqual(self.new(base, {**base, "package.json": '{"scripts": {"check": "x"}}'}), [("missing-script", "AGENTS.md")])
+
+    def test_renaming_the_file_leaves_other_agents_with_nothing(self):
+        got = self.new({"AGENTS.md": "x\n"}, {"CLAUDE.md": "x\n"})
+        self.assertEqual(got, [("instructions-lost", "")] * 2)  # Codex and Cursor; Copilot reads both names
+
+    def test_an_import_that_disappears_is_reported(self):
+        base = {"CLAUDE.md": "@docs/style.md\n", "docs/style.md": "s\n"}
+        self.assertEqual(self.new(base, {**base, "CLAUDE.md": "Be brief.\n"}, "--agents", "claude"), [("instructions-lost", "docs/style.md")])
+
+    def test_deliberate_changes_are_not_problems(self):
+        rule = {".claude/rules/api.md": "x\n", "AGENTS.md": "a\n"}
+        scoped = {**rule, ".claude/rules/api.md": "---\npaths: src/**\n---\nx\n"}
+        self.assertEqual(self.new(rule, scoped), [])  # now loads only when relevant
+        self.assertEqual(self.new({"AGENTS.md": "x\n"}, {"main.py": ""}), [])  # all instructions deleted
+        self.assertEqual(self.new({"main.py": ""}, {"AGENTS.md": "x\n"}), [])
+
+    def test_fixing_a_problem_is_shown(self):
+        _, result = self.compare({**self.BASE, "CLAUDE.md": "Hi.\n"}, {**self.BASE, "CLAUDE.md": "@AGENTS.md\nHi.\n"})
+        self.assertEqual([f["code"] for f in result["fixed"]], ["agents-md-hidden"])
+        self.assertEqual(result["new"], [])
+
+    def test_folder_that_is_new_in_the_change(self):
+        self.assertEqual(self.compare({"x.py": ""}, {"svc/AGENTS.md": "s\n"}, "--from", "svc")[0], 0)
+
+    def test_text_and_annotations(self):
+        self.write({"a/AGENTS.md": "x\n", "b/AGENTS.md": "x\n", "b/CLAUDE.md": "y\n"})
+        text = self.run_cli("compare", "a", "b", cwd=self.root).stdout
+        self.assertIn("x AGENTS.md  no longer loaded", text)
+        self.assertIn("No change for Codex", text)
+        self.assertIn("file=b/CLAUDE.md,", self.run_cli("compare", "a", "b", "--github", cwd=self.root).stdout)
+
+
 class PackagingTests(unittest.TestCase):
     def test_skill_copy_is_current(self):
         source, copy = BASE / "src" / "repomoor", SKILL / "scripts" / "repomoor"

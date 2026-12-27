@@ -22,6 +22,7 @@ In Claude Code that folder is `${CLAUDE_SKILL_DIR}`. Useful options:
 
 - `--agents claude,codex` limits the check to the agents this team uses. Ask or infer it from the repository if it is unclear.
 - `--from packages/api` shows what loads when an agent starts in a subfolder of a monorepo.
+- `compare BEFORE AFTER` (before any option) shows what a change does to the instructions. For a branch, check out the base with `git worktree add --detach <temp folder> main`, compare, then remove that worktree.
 - `--strict` exits with status 1 on errors or warnings.
 
 ## 2. Tell the user what matters

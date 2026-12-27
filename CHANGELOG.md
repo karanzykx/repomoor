@@ -2,8 +2,10 @@
 
 All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and output can change between minor versions.
 
-## [Unreleased]
+## [0.3.0] - Unreleased
 
+- **New: `repomoor compare BEFORE [AFTER]`.** Shows what a change does to agent instructions: which agents gain or lose files, the change in estimated tokens, new problems and fixed ones. Older problems are left out.
+- **GitHub Action:** on pull requests it now reports only what the change makes worse or better, so a project with old findings can start using it. Set `compare: "false"` to check everything.
 - **Fixed:** a very large or deliberately hostile instruction file could make the check take minutes. It now stays fast.
 
 ## [0.2.0] - 2026-12-27

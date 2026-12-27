@@ -103,6 +103,7 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 | `agents-md-hidden` | warning | A CLAUDE.md file makes Claude Code skip AGENTS.md |
 | `duplicate-instructions` | warning | AGENTS.md and CLAUDE.md hold separate copies of the same text |
 | `override-hides-agents-md` | warning | AGENTS.override.md makes Codex skip AGENTS.md in that folder |
+| `instructions-lost` | warning | Only in comparisons: an agent stopped loading a file that still exists |
 | `rule-never-loads` | warning | A rule file's name or header keeps it from loading |
 | `name-case` | warning | Wrong upper or lower case, which matters on Linux |
 | `over-codex-limit` | error | The instructions exceed Codex's size limit |

@@ -10,6 +10,7 @@ RepoMoor is a safety-first, project-local CLI. Read `docs/ARCHITECTURE.md`,
 - Keep current functionality standard-library-only; optional dependencies must be explicit.
 - Every loading rule in `src/repomoor/loading.py` needs a vendor document in `DOCS`, a test, and matching text in `docs/AGENT_FILES.md`.
 - Try new checks on real public repositories before shipping them. A false alarm is a bug.
+- `src/` never runs git or any other program. The GitHub Action prepares the two folders that `repomoor compare` reads.
 - After changing `src/repomoor/`, run `python3 scripts/sync-skill.py`.
 - Add regression tests for every new config format, filesystem case, or adapter.
 - Maintain the tool catalog and docs when recommendations change.
