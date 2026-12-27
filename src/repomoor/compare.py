@@ -5,6 +5,7 @@ agent receives by loading state. Whatever the scans could not settle is listed a
 """
 from __future__ import annotations
 
+import posixpath
 from typing import Any
 
 from .checks import LEVELS, NEEDS_FULL_SCAN, finding, identity
@@ -20,7 +21,7 @@ EXPLAINS = {"agents-md-hidden", "duplicate-instructions", "override-hides-agents
 def compare(before: dict[str, Any], after: dict[str, Any], files_before: set[str], files_after: set[str],
             contracts: dict[str, Any] | None = None) -> dict[str, Any]:
     """`contracts` is the result of contracts.compare_contracts, if any contracts exist."""
-    new, fixed, changed, unverified = _findings(before, after)
+    new, fixed, changed, unverified, existing = _findings(before, after, files_before, files_after)
     past, now = ({a["id"]: a for a in _unique(side["agents"])} for side in (before, after))
     agents = []
     for agent_id in now:
@@ -41,7 +42,7 @@ def compare(before: dict[str, Any], after: dict[str, Any], files_before: set[str
     return {"status": "regressed" if serious or broken == "regressed" else "incomplete" if partial or unverified or broken == "incomplete" else "clean",
             "contracts": contracts,
             "agents": agents, "new": new, "fixed": fixed, "changed": changed, "unverified": unverified,
-            "existing": len({identity(f) for f in before["findings"]} & {identity(f) for f in after["findings"]}),
+            "existing": existing,
             "counts": {level: sum(f["level"] == level for f in new) for level in LEVELS}, "regressions": len(serious),
             "completeness": {"status": "partial" if partial or unverified else "complete", "reasons": partial},
             "scan_truncated": before["scan_truncated"] or after["scan_truncated"]}
@@ -54,8 +55,10 @@ def _unique(agents: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return agents
 
 
-def _findings(before: dict[str, Any], after: dict[str, Any]) -> tuple[list, list, list, list]:
+def _findings(before: dict[str, Any], after: dict[str, Any], files_before: set[str], files_after: set[str]) -> tuple[list, list, list, list, int]:
     old, cur = ({identity(f): f for f in side["findings"]} for side in (before, after))
+    for key, was in _moved(old, cur, files_before, files_after).items():
+        old[key] = old.pop(was)
     partial = not (before["completeness"]["files_known"] and after["completeness"]["files_known"])
     blind = {r["path"] for side in (before, after) for r in side["completeness"]["reasons"] if r["code"] in ("file-unreadable", "too-many-findings")}
 
@@ -68,7 +71,24 @@ def _findings(before: dict[str, Any], after: dict[str, Any]) -> tuple[list, list
     for key, item in cur.items():
         if key in old:
             changed += [{"change": kind, "finding": item, "before": {"level": old[key]["level"], "measure": old[key]["measure"]}} for kind in _moves(old[key], item)]
-    return [f for f, side in one_sided if side == "new" and settled(f)], [f for f, side in one_sided if side == "fixed" and settled(f)], changed, unverified
+    return ([f for f, side in one_sided if side == "new" and settled(f)], [f for f, side in one_sided if side == "fixed" and settled(f)],
+            changed, unverified, len(set(old) & set(cur)))
+
+
+def _moved(old: dict[tuple, dict[str, Any]], cur: dict[tuple, dict[str, Any]], files_before: set[str], files_after: set[str]) -> dict[tuple, tuple]:
+    """{identity now: identity before} for problems that came along when instructions moved to another file, as
+    when CLAUDE.md is renamed to AGENTS.md. Only within one folder, about the same subject, and only if one of
+    the two files is not in both versions; anything looser could excuse a problem that really is new."""
+    pairs: dict[tuple, tuple] = {}
+    for key, item in cur.items():
+        if key in old or not (item["subject"] or item["code"] == "long-always-loaded"):
+            continue
+        for was, past in old.items():
+            if (was not in cur and was not in pairs.values() and (past["code"], past["agent"], past["subject"], past["scope"]) == (item["code"], item["agent"], item["subject"], item["scope"])
+                    and posixpath.dirname(past["path"]) == posixpath.dirname(item["path"]) and (past["path"] not in files_after or item["path"] not in files_before)):
+                pairs[key] = was
+                break
+    return pairs
 
 
 def _moves(old: dict[str, Any], cur: dict[str, Any]) -> list[str]:
