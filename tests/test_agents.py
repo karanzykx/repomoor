@@ -235,10 +235,18 @@ class TruthTests(Project):
         self.assertIn("unreadable", self.codes(self.check({"AGENTS.md": "x" * 200_000})))
 
     def test_hostile_text_stays_fast(self):
-        for body in ("`" * 90_000, "[" * 90_000, "](" * 45_000, "@" * 90_000, "<!--" * 20_000, "a/" * 45_000, "make " * 18_000, "---\n" + "a: b\n" * 18_000, "`src/" + "a-" * 40_000 + "`", "\\ " * 45_000):
+        """Each of these once took from seconds to minutes. Normal time is well under a second."""
+        size = 180_000
+        repeated = ("`", "[", "](", "](<", "](a#", "@", "\\ ", "<!--", "a/", "make ", "`a` ", "`src/a-", "`src/x.ts` ", "`npm run zz` ",
+                    "`make zz` ", "[a](src/x.ts) ", "a: ", "`src/q.ts`\n", "never `npm run zz`\n")
+        cases = [(unit * (size // len(unit) + 1))[:size] for unit in repeated]
+        cases.append("---\n" + "a: b\n" * 30_000)
+        cases.append("".join(f"never `src/n{i}.ts`\n" for i in range(8_000)))
+        self.write({"package.json": '{"scripts": {"a": "b"}}', "Makefile": "a " * 80_000, "src/k.ts": ""})
+        for body in cases:
             begin = time.monotonic()
-            self.check({"AGENTS.md": body, "package.json": "{}", "Makefile": "a " * 20_000})
-            self.assertLess(time.monotonic() - begin, 5, body[:12])
+            self.check({"AGENTS.md": body, "CLAUDE.md": body})
+            self.assertLess(time.monotonic() - begin, 5, body[:14])
 
     def test_deep_folder_does_not_starve_siblings(self):
         """v0.1 went depth first and missed whole projects next to one huge folder."""
