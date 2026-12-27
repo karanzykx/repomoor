@@ -12,23 +12,25 @@ from typing import Any
 
 from .fs import read_bounded
 from .inventory import is_ignored
-from .loading import (CLAUDE_FILES, KNOWN_NAMES, NAMES, RULE_FOLDERS, VIEWS, Files, View, build_view, chain, codex_settings, expand, fenced_lines, frontmatter,
+from .loading import (CLAUDE_FILES, KNOWN_NAMES, NAMES, RULE_FOLDERS, VIEWS, Files, View, below, build_view, chain, codex_settings, expand, fenced_lines, frontmatter,
                       imports_of, instruction_files, join, split_code)
 from .parsing import parse_json
 from .scanner import SKIP_DIRS
 
 LEVELS = ("error", "warning", "note")
 # Findings that depend on having seen the whole project.
-NEEDS_FULL_SCAN = {"missing-path", "missing-script", "missing-make-target"}
+NEEDS_FULL_SCAN = {"rule-matches-nothing", "missing-path", "missing-script", "missing-make-target"}
 # Stable codes: part of the JSON contract. Add new ones, never rename.
 FINDING_CODES = {
     "agent-reads-nothing": "The repository has instructions, but not in a file this agent reads.",
     "agents-md-hidden": "A CLAUDE.md file makes Claude Code skip AGENTS.md.",
+    "nested-agents-md-hidden": "A CLAUDE.md file makes Claude Code skip AGENTS.md files in subfolders.",
     "duplicate-instructions": "AGENTS.md and CLAUDE.md are separate copies of the same text.",
     "override-hides-agents-md": "AGENTS.override.md makes Codex skip AGENTS.md in the same folder.",
     "instructions-lost": "Only in comparisons: an agent stopped loading a file that still exists.",
     "over-codex-limit": "Codex stops adding instructions at its size limit.",
     "long-always-loaded": "A file over 200 lines is loaded into every session.",
+    "rule-matches-nothing": "A rule file loads only for certain files, and none of its patterns matches a file.",
     "rule-never-loads": "A rule file is in the right folder but its name or header keeps it from loading.",
     "name-case": "The file name has the wrong upper/lower case, which matters on Linux.",
     "unreadable": "The file could not be read (too large, not a regular file, or a link leaving the project).",
@@ -130,6 +132,16 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
             if private:
                 message += " It is a personal file, so this affects only people who have one."
             found.append(finding("warning", "agents-md-hidden", blocker, message, f"Add the line {line} to {blocker}", agent="claude", subject=shared_file))
+        hidden: dict[str, list[str]] = {}
+        for item in ids["claude"].unread:
+            rel = item["path"]
+            if posixpath.basename(rel) == "AGENTS.md" and item["cause"] and below(rel, start, folders) and not is_docs_like(rel) and files.text(rel).strip():
+                hidden.setdefault(item["cause"], []).append(rel)
+        for cause, paths in sorted(hidden.items()):
+            listed = ", ".join(paths[:3]) + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
+            found.append(finding("warning", "nested-agents-md-hidden", cause,
+                                 f"Claude Code does not load {len(paths)} AGENTS.md file(s) in subfolders, because {cause} exists: {listed}.",
+                                 "Add a CLAUDE.md with the line @AGENTS.md next to each of them", agent="claude", measure=(len(paths), 0, "files")))
     if "codex" in ids:
         view = ids["codex"]
         for folder in folders:
@@ -151,6 +163,10 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
                 found.append(finding("note", "long-always-loaded", item["path"],
                                      f"{item['lines']} lines (about {item['tokens']:,} tokens) go into every Claude Code session. Anthropic suggests staying under 200 lines.",
                                      "Move parts that matter for some files only into .claude/rules/ with a paths: header", measure=(item["lines"], 200, "lines")))
+        for item in view.later:
+            if item["matches_files"] is False:
+                found.append(finding("warning", "rule-matches-nothing", item["path"],
+                                     f"{NAMES[view.agent]} loads this rule only {item['when']}, and no file here matches.", "Update the patterns or delete the rule", agent=view.agent))
         for item in view.unread:
             if ".cursor/rules/" in item["path"] or ".github/instructions/" in item["path"]:
                 found.append(finding("warning", "rule-never-loads", item["path"], f"{NAMES[view.agent]} does not load this file: {item['why']}.", agent=view.agent))
@@ -169,7 +185,7 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
 
 def is_docs_like(rel: str) -> bool:
     """docs/agents.md is usually a page about agents, not an instruction file."""
-    return any(part.startswith(".") or part.lower() in ("docs", "doc", "content", "site", "website", "www", "pages", "references", "reference")
+    return any(part.startswith(".") or part.lower() in ("docs", "doc", "content", "site", "website", "www", "pages", "references", "reference", "skills", "templates", "_templates")
                for part in rel.split("/")[:-1])
 
 

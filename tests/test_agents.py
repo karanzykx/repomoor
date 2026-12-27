@@ -68,7 +68,7 @@ class ClaudeTests(Project):
                 self.root = Path(d).resolve()
                 r = self.check({"AGENTS.md": "Use tabs.\n", blocker: "Be brief.\n", "pkg/AGENTS.md": "x\n"})
                 self.assertEqual(self.view(r, "claude"), ([blocker], [], ["AGENTS.md", "pkg/AGENTS.md"]))
-                self.assertEqual(self.codes(r), ["agents-md-hidden"])
+                self.assertEqual(self.codes(r), ["agents-md-hidden", "nested-agents-md-hidden"])
                 fix = next(f["fix"] for f in r["findings"] if f["code"] == "agents-md-hidden")
                 self.assertIn("@../AGENTS.md" if blocker.startswith(".claude/") else "@AGENTS.md", fix)
 
@@ -128,6 +128,17 @@ class ClaudeTests(Project):
             self.assertNotIn("SECRET-NEVER-ECHO", json.dumps(r))
 
 
+    def test_a_nested_link_and_its_target_are_one_file(self):
+        """airbyte links 77 nested CLAUDE.md files to the AGENTS.md next to them; those were called not read."""
+        self.write({"CLAUDE.md": "c\n", "db/AGENTS.md": "d\n"})
+        try:
+            (self.root / "db" / "CLAUDE.md").symlink_to("AGENTS.md")
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        r = self.check()
+        self.assertEqual(self.view(r, "claude"), (["CLAUDE.md"], ["db/CLAUDE.md"], []))
+        self.assertEqual(self.codes(r), [])
+
     def test_a_nested_file_brings_its_imports(self):
         r = self.check({"CLAUDE.md": "c\n", "db/CLAUDE.md": "@AGENTS.md\n", "db/AGENTS.md": "d\n"})
         self.assertEqual(self.view(r, "claude"), (["CLAUDE.md"], ["db/CLAUDE.md", "db/AGENTS.md"], []))
@@ -153,7 +164,7 @@ class OtherAgentTests(Project):
 
     def test_copilot_combines_files_and_needs_the_right_name(self):
         r = self.check({".github/copilot-instructions.md": "c\n", "AGENTS.md": "a\n", "CLAUDE.md": "@AGENTS.md\n", "GEMINI.md": "g\n",
-                        ".github/instructions/ts.instructions.md": "---\napplyTo: '**/*.ts'\n---\nx\n",
+                        ".github/instructions/ts.instructions.md": "---\napplyTo: '**/*.ts'\n---\nx\n", "a.ts": "",
                         ".github/instructions/lost.md": "x\n", ".github/instructions/none.instructions.md": "x\n"})
         always, later, unread = self.view(r, "copilot")
         self.assertEqual(always, [".github/copilot-instructions.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md"])
@@ -162,7 +173,7 @@ class OtherAgentTests(Project):
         self.assertEqual(self.codes(r), ["rule-never-loads"] * 2)
 
     def test_cursor_rule_types(self):
-        r = self.check({"AGENTS.md": "a\n", "CLAUDE.md": "@AGENTS.md\n", "web/AGENTS.md": "w\n",
+        r = self.check({"AGENTS.md": "a\n", "CLAUDE.md": "@AGENTS.md\n", "web/AGENTS.md": "w\n", "web/CLAUDE.md": "@AGENTS.md\n", "src/a.ts": "",
                         ".cursor/rules/always.mdc": "---\nalwaysApply: true\n---\nx\n",
                         ".cursor/rules/glob.mdc": "---\nglobs: src/**\nalwaysApply: false\n---\nx\n",
                         ".cursor/rules/desc.mdc": "---\ndescription: API\nglobs:\nalwaysApply: false\n---\nx\n",
@@ -375,7 +386,7 @@ class CompareTests(Project):
 
     def test_deliberate_changes_are_not_problems(self):
         rule = {".claude/rules/api.md": "x\n", "AGENTS.md": "a\n"}
-        scoped = {**rule, ".claude/rules/api.md": "---\npaths: src/**\n---\nx\n"}
+        scoped = {**rule, ".claude/rules/api.md": "---\npaths: src/**\n---\nx\n", "src/a.ts": ""}
         self.assertEqual(self.new(rule, scoped), [])  # now loads only when relevant
         self.assertEqual(self.new({"AGENTS.md": "x\n"}, {"main.py": ""}), [])  # all instructions deleted
         self.assertEqual(self.new({"main.py": ""}, {"AGENTS.md": "x\n"}), [])

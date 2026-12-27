@@ -14,6 +14,7 @@ from typing import Any
 
 from .fs import read_instruction, resolves_inside
 from .parsing import parse_json
+from .patterns import MAX_PATTERNS, judge, split_patterns
 
 VERIFIED = "2026-12-27"
 DOCS = {
@@ -117,6 +118,10 @@ class Files:
         self._by_name: dict[str, list[str]] = {}
         for rel in sorted(self.present):
             self._by_name.setdefault(posixpath.basename(rel), []).append(rel)
+        self.views: dict[tuple[str, str], dict[str, Any]] = {}
+        self._judged: dict[str, dict[str, Any]] = {}
+        self._patterns_left = MAX_PATTERNS
+        self._split: dict[str, list[list[str]]] = {}
         self.claude_rules = [p for p in sorted(self.present) if "/.claude/rules/" in "/" + p and p.endswith(".md")]
 
     def text(self, rel: str) -> str:
@@ -126,6 +131,24 @@ class Files:
                 self.issues[rel] = issue
             self._text[rel] = body or ""
         return self._text[rel]
+
+    def judge_rule(self, rel: str, vendor: str, raw: str, home: str = "") -> dict[str, Any]:
+        """{"dead": patterns that match no file, "matches": True, False or None when it is not known}."""
+        if rel not in self._judged:
+            patterns = split_patterns(raw)
+            self._patterns_left -= len(patterns)
+            if self.inventory["truncated"] or self.inventory["unlisted"] or self._patterns_left < 0:
+                answers: list[bool | None] = [None]
+            else:
+                if home not in self._split:
+                    below_home = home + "/" if home else ""
+                    self._split[home] = [p[len(below_home):].split("/") for p in sorted(self.present) if p.startswith(below_home)]
+                hidden = [h[len(home) + 1:] if home else h for h in self.inventory["skipped"] if not home or h.startswith(home + "/")]
+                hidden += [h for h in self.linked if not home]
+                answers = [judge(vendor, p, self._split[home], hidden) for p in patterns]
+            self._judged[rel] = {"dead": [p for p, a in zip(patterns, answers) if a is False],
+                                 "matches": True if True in answers else None if None in answers or not answers else False}
+        return self._judged[rel]
 
     def real(self, rel: str) -> str:
         return resolves_inside(self.root, rel) or rel
@@ -224,10 +247,11 @@ class View:
     def has(self, rel: str) -> bool:
         return self.files.real(rel) in self._real
 
-    def add_later(self, rel: str, when: str) -> None:
-        if not self.has(rel) and rel not in self._later:
-            self._later.add(rel)
-            self.later.append({"path": rel, "when": when})
+    def add_later(self, rel: str, when: str, rule: dict[str, Any] | None = None) -> None:
+        """`rule` is the answer of Files.judge_rule for a file that loads by pattern."""
+        if not self.has(rel) and self.files.real(rel) not in self._later:
+            self._later.add(self.files.real(rel))
+            self.later.append({"path": rel, "when": when, "resolves_to": self.files.real(rel), "matches_files": rule["matches"] if rule else None, "dead_patterns": rule["dead"] if rule else []})
 
     def add_later_expanded(self, rel: str, when: str) -> None:
         """Files in a subfolder bring their imports along when they load."""
@@ -236,7 +260,7 @@ class View:
 
     def skip(self, rel: str, why: str, cause: str = "") -> None:
         """`cause` is the file responsible, when there is one."""
-        if not self.has(rel) and rel not in self._later:
+        if not self.has(rel) and self.files.real(rel) not in self._later:
             self.unread.append({"path": rel, "why": why, "cause": cause})
 
     def doubt(self, rel: str, why: str) -> None:
@@ -270,7 +294,7 @@ def claude_view(files: Files, start: str) -> View:
             if not start or home.startswith(start + "/"):
                 view.add_later(rel, f"when working in {home}/")
         elif paths:
-            view.add_later(rel, f"for files matching {paths}")
+            view.add_later(rel, f"for files matching {paths}", files.judge_rule(rel, "claude", paths, home))
         else:
             view.load(rel)
     for rel in files.named("CLAUDE.md", "CLAUDE.local.md"):
@@ -346,7 +370,7 @@ def copilot_view(files: Files, start: str) -> View:
             continue
         apply_to = frontmatter(files.text(rel))[0].get("applyTo")
         if apply_to:
-            view.add_later(rel, f"for files matching {apply_to}")
+            view.add_later(rel, f"for files matching {apply_to}", files.judge_rule(rel, "copilot", apply_to))
         else:
             view.skip(rel, "it has no applyTo pattern to match files against")
     for rel in files.named("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
@@ -374,7 +398,7 @@ def cursor_view(files: Files, start: str) -> View:
         if meta.get("alwaysApply", "").lower() == "true":
             view.load(rel)
         elif meta.get("globs"):
-            view.add_later(rel, f"for files matching {meta['globs']}")
+            view.add_later(rel, f"for files matching {meta['globs']}", files.judge_rule(rel, "cursor", meta["globs"]))
         elif meta.get("description"):
             view.add_later(rel, "when Cursor judges its description relevant")
         else:
@@ -419,7 +443,7 @@ def loading_state(result: dict[str, Any], view: dict[str, Any], path: str, prese
         return "unknown"
     if any(path in (x["path"], x["resolves_to"]) for x in view["always"]):
         return "always"
-    if any(path == x["path"] for x in view["when_relevant"]):
+    if any(path in (x["path"], x["resolves_to"]) for x in view["when_relevant"]):
         return "conditional"
     if not view["contents_known"]:
         return "unknown"  # a file RepoMoor could not read may import it
@@ -434,7 +458,9 @@ VIEWS = {"claude": claude_view, "codex": codex_view, "copilot": copilot_view, "c
 
 def build_view(agent: str, files: Files, start: str) -> dict[str, Any]:
     """The agent's view as plain data. If a folder on the way to `start` was not fully listed, it may hold a
-    file that hides the others, so nothing about this view is certain."""
+    file that hides the others, so nothing about this view is certain. Built once per agent and folder."""
+    if (agent, start) in files.views:
+        return files.views[agent, start]
     inventory = files.inventory
     whole = not (inventory["truncated"] or inventory["unlisted"])
     view = VIEWS[agent](files, start)
@@ -443,7 +469,8 @@ def build_view(agent: str, files: Files, start: str) -> dict[str, Any]:
             exists = place == "" or place in inventory["dirs"]
             if place in inventory["linked"] or (exists and place not in inventory["listed"]) or (place == folder and not exists and not whole):
                 view.folders_known = False
-    return view.as_dict()
+    files.views[agent, start] = view.as_dict()
+    return files.views[agent, start]
 
 
 def instruction_files(files: Files) -> list[str]:

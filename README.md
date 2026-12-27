@@ -118,9 +118,10 @@ enforced, so a change cannot pass by editing the contract it breaks. [Full descr
 | Problem | Example |
 |---|---|
 | Hidden instructions | `CLAUDE.md` or a personal `CLAUDE.local.md` makes Claude Code skip `AGENTS.md` |
+| Hidden folder instructions | With a root `CLAUDE.md`, Claude Code also skips `AGENTS.md` files in subfolders |
 | Agents that get nothing | Gemini CLI does not read `AGENTS.md` unless you configure it |
 | Cut-off instructions | Codex stops at 32 KiB by default |
-| Rules that never load | A `.md` file in `.cursor/rules`, or a Copilot file without `applyTo` |
+| Rules that never load | A `.md` file in `.cursor/rules`, a Copilot file without `applyTo`, or patterns that match no file |
 | Copies that will drift | The same text in `AGENTS.md` and `CLAUDE.md` |
 | Stale facts | Paths, npm scripts and make targets that no longer exist, with a hint if the file moved |
 
@@ -141,6 +142,7 @@ gave Gemini CLI nothing at the start, and 9 gave Codex nothing.
 | `--strict` | Exits with 1 on errors or warnings, for CI |
 | `--json`, `--github`, `--verbose` | Machine-readable output, GitHub annotations, full lists |
 | `repomoor verify [PATH]` | Checks the project's contracts |
+| `repomoor coverage [PATH]` | Shows what each agent loads in every folder with instructions, for monorepos |
 | `repomoor compare BEFORE [AFTER]` | Shows what changed for each agent between two copies of a project |
 | `repomoor starter [PATH]` | Prints a short `AGENTS.md` draft from commands your project defines. `--write` creates it only if no agent instructions exist |
 | `repomoor advise [PATH]` | The questionnaire from version 0.1 about optional extra tools. See the [operator guide](docs/OPERATOR_GUIDE.md) |

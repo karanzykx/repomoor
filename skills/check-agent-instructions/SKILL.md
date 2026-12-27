@@ -24,6 +24,7 @@ In Claude Code that folder is `${CLAUDE_SKILL_DIR}`. Useful options:
 - `--from packages/api` shows what loads when an agent starts in a subfolder of a monorepo.
 - `compare BEFORE AFTER` (before any option) shows what a change does to the instructions. For a branch, check out the base with `git worktree add --detach <temp folder> main`, compare, then remove that worktree.
 - `verify . --json` (in place of `.`) checks the contracts in `.repomoor/contracts.json`, if the project has them. Report `unknown` as unknown, never as passed.
+- `coverage . --json` (in place of `.`) shows what loads in each folder of a monorepo.
 - `--strict` exits with status 1 on errors or warnings.
 
 ## 2. Tell the user what matters
@@ -43,6 +44,7 @@ Propose the exact edits and make them only after the user agrees. Usual fixes:
 | Finding | Fix |
 | --- | --- |
 | `agents-md-hidden` | Add the line `@AGENTS.md` to the CLAUDE.md that hides it |
+| `nested-agents-md-hidden` | Add a CLAUDE.md with the line `@AGENTS.md` next to each AGENTS.md it lists |
 | `duplicate-instructions` | Keep one copy in AGENTS.md and reduce CLAUDE.md to `@AGENTS.md` |
 | `agent-reads-nothing` | Use the file the finding names, only for agents the team uses |
 | `over-codex-limit`, `long-always-loaded` | Remove what the code already shows; move the rest to scoped rules or subfolders |

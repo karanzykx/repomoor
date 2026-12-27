@@ -13,7 +13,7 @@ from .loading import loading_state
 
 # A finding that was already there counts as worse (or better) when its size moves by at least this
 # share of the old value and at least this many units. Smaller moves are everyday edits.
-MATERIAL = {"over-codex-limit": (0.10, 1024), "long-always-loaded": (0.25, 50)}
+MATERIAL = {"nested-agents-md-hidden": (0, 1), "over-codex-limit": (0.10, 1024), "long-always-loaded": (0.25, 50)}
 # Findings that already tell the reader why AGENTS.md stopped loading.
 EXPLAINS = {"agents-md-hidden", "duplicate-instructions", "override-hides-agents-md"}
 
@@ -128,6 +128,7 @@ def _losses(agent: dict[str, Any], new: list[dict[str, Any]], instructions_left:
     """A finding for every file that still exists but stopped reaching the agent, one per cause.
     A loss is left out only when a new finding is already about that very file and agent."""
     explained = {(f["agent"], f["subject"]) for f in new if f["code"] in EXPLAINS}
+    nested = {(f["agent"], f["path"]) for f in new if f["code"] == "nested-agents-md-hidden"}  # lists its files itself
     lost = [t for t in agent["transitions"] if t["before"] in ("always", "conditional") and t["after"] == "not_loaded"]
     out = []
     if agent["went_silent"] and instructions_left:  # with no instruction files left at all, removing them was a choice
@@ -136,7 +137,7 @@ def _losses(agent: dict[str, Any], new: list[dict[str, Any]], instructions_left:
         lost = [t for t in lost if t["before"] != "always"]
     causes: dict[str, list[dict[str, Any]]] = {}
     for item in lost:
-        if (agent["id"], item["path"]) in explained:
+        if (agent["id"], item["path"]) in explained or ((agent["id"], item["cause"]) in nested and "/" in item["path"] and item["path"].endswith("AGENTS.md")):
             continue
         causes.setdefault(item["cause"] or "path:" + item["path"], []).append(item)
     for items in causes.values():
