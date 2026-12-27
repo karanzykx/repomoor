@@ -105,7 +105,7 @@ def capture_fixture(name: str) -> dict:
         for rel, body in FIXTURES[name].items():
             path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(body, encoding="utf-8")
+            path.write_bytes(body.encode("utf-8"))  # exact bytes: write_text adds \r on Windows
         answers = Path(a).resolve() / "answers.json"
         answers.write_text(json.dumps(ANSWERS), encoding="utf-8")
         replacements = {str(answers): "<ANSWERS>", str(root): "<ROOT>"}
