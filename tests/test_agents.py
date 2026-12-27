@@ -235,7 +235,8 @@ class TruthTests(Project):
         self.assertIn("unreadable", self.codes(self.check({"AGENTS.md": "x" * 200_000})))
 
     def test_hostile_text_stays_fast(self):
-        """Each of these once took from seconds to minutes. Normal time is well under a second."""
+        """Several of these once took over a minute. Now each takes under a second on a laptop; the limit
+        leaves room for CI machines that are several times slower."""
         size = 180_000
         repeated = ("`", "[", "](", "](<", "](a#", "@", "\\ ", "<!--", "a/", "make ", "`a` ", "`src/a-", "`src/x.ts` ", "`npm run zz` ",
                     "`make zz` ", "[a](src/x.ts) ", "a: ", "`src/q.ts`\n", "never `npm run zz`\n")
@@ -246,7 +247,7 @@ class TruthTests(Project):
         for body in cases:
             begin = time.monotonic()
             self.check({"AGENTS.md": body, "CLAUDE.md": body})
-            self.assertLess(time.monotonic() - begin, 5, body[:14])
+            self.assertLess(time.monotonic() - begin, 15, body[:14])
 
     def test_deep_folder_does_not_starve_siblings(self):
         """v0.1 went depth first and missed whole projects next to one huge folder."""

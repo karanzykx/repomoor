@@ -247,6 +247,8 @@ def path_claims(text: str) -> list[tuple[int, str, bool]]:
     for number, line in enumerate(lines, 1):
         if number in fenced or len(line) > MAX_LINE:
             continue
+        if "`" not in line and "](" not in line:
+            continue
         links = [m.group(1) for m in LINK.finditer(re.sub(r"`[^`\n]+`", "", line))]
         spans = [m.group(1).strip() for m in re.finditer(r"`([^`\n]+)`", line)]
         for value, is_link in [(x, True) for x in links] + [(x, False) for x in spans]:
@@ -301,7 +303,10 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
                 looks_like_file = written.lower().endswith((".md", ".mdc", ".txt"))
                 if target and looks_like_file and not paths.exists(target):
                     report("error", "broken-import", "@" + written, f"@{written} does not exist, so nothing is imported.", "Fix the path or remove the import", line)
+        settled: set[str] = set()  # paths that exist or are none of our business, wherever they are mentioned
         for line, claim, is_link in path_claims(text):
+            if claim in settled:
+                continue
             if len(reported) >= MAX_FINDINGS_PER_FILE:
                 break
             clean = claim.rstrip("/")
@@ -309,9 +314,11 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
             if set(parts) & RUNTIME_DIRS or (parts[0].startswith(".") and parts[0] != ".github"):
                 continue
             if any(part in SKIP_DIRS for part in parts) or is_ignored(clean, inventory["ignore"]) or PLACEHOLDER.search(clean):
+                settled.add(claim)
                 continue
             homes = {base, owner, ""}
             if any(paths.exists(posixpath.normpath(join(h, clean))) for h in homes):
+                settled.add(claim)
                 continue
             if hedged(line):
                 continue
@@ -323,6 +330,7 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
             if inventory["truncated"] or paths.anywhere(clean):
                 continue
             report("warning", "missing-path", clean, f"{claim} does not exist.", paths.moved(clean, base) or "Update or remove the reference", line)
+            settled.add(claim)
         for line, code in all_code[rel]:
             if packages:
                 for match in RUN.finditer(code):
