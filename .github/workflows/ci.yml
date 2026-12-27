@@ -24,5 +24,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check bundled catalog parses
         run: python repomoor.py --catalog --json
+      - name: Run the bundled GitHub Action on this repository
+        uses: ./
       - name: Check CLI help
         run: python repomoor.py --help

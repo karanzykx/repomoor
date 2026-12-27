@@ -26,7 +26,7 @@
   ],
   ".repomoor/project-profile.json": [
    "{",
-   "  \"generator\": \"repomoor/0.1.0\",",
+   "  \"generator\": \"repomoor/0.2.0\",",
    "  \"scope\": \"project-only\",",
    "  \"no_installation_performed\": true,",
    "  \"scan\": {",
@@ -465,6 +465,153 @@
      "workspace_evidence": []
     }
    }
+  },
+  "check-json": {
+   "returncode": 0,
+   "stderr": [],
+   "stdout": {
+    "agents": [
+     {
+      "always": [
+       {
+        "bytes": 13,
+        "lines": 1,
+        "path": "AGENTS.md",
+        "tokens": 4,
+        "via": ""
+       }
+      ],
+      "docs": "https://code.claude.com/docs/en/memory",
+      "estimated_tokens": 4,
+      "id": "claude",
+      "name": "Claude Code",
+      "not_read": [],
+      "note": "Reading AGENTS.md directly needs Claude Code 2.1.277 or later.",
+      "when_relevant": []
+     },
+     {
+      "always": [
+       {
+        "bytes": 13,
+        "lines": 1,
+        "path": "AGENTS.md",
+        "tokens": 4,
+        "via": ""
+       }
+      ],
+      "docs": "https://developers.openai.com/codex/guides/agents-md",
+      "estimated_tokens": 4,
+      "id": "codex",
+      "name": "Codex",
+      "not_read": [],
+      "note": "",
+      "when_relevant": []
+     },
+     {
+      "always": [
+       {
+        "bytes": 13,
+        "lines": 1,
+        "path": "AGENTS.md",
+        "tokens": 4,
+        "via": ""
+       }
+      ],
+      "docs": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions",
+      "estimated_tokens": 4,
+      "id": "copilot",
+      "name": "GitHub Copilot (CLI and cloud agent)",
+      "not_read": [],
+      "note": "Copilot Chat in VS Code reads less: copilot-instructions.md, .github/instructions and AGENTS.md.",
+      "when_relevant": []
+     },
+     {
+      "always": [
+       {
+        "bytes": 13,
+        "lines": 1,
+        "path": "AGENTS.md",
+        "tokens": 4,
+        "via": ""
+       }
+      ],
+      "docs": "https://cursor.com/docs/rules",
+      "estimated_tokens": 4,
+      "id": "cursor",
+      "name": "Cursor",
+      "not_read": [],
+      "note": "",
+      "when_relevant": []
+     },
+     {
+      "always": [],
+      "docs": "https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md",
+      "estimated_tokens": 0,
+      "id": "gemini",
+      "name": "Gemini CLI",
+      "not_read": [
+       {
+        "path": "AGENTS.md",
+        "why": "Gemini CLI looks for GEMINI.md unless context.fileName says otherwise"
+       }
+      ],
+      "note": "",
+      "when_relevant": []
+     }
+    ],
+    "counts": {
+     "error": 0,
+     "note": 1,
+     "warning": 0
+    },
+    "findings": [
+     {
+      "agent": "gemini",
+      "code": "agent-reads-nothing",
+      "fix": "Create .gemini/settings.json with {\"context\": {\"fileName\": [\"AGENTS.md\", \"GEMINI.md\"]}}",
+      "level": "note",
+      "line": 0,
+      "message": "Gemini CLI reads none of the instruction files in this project.",
+      "path": ""
+     }
+    ],
+    "instruction_files": [
+     "AGENTS.md"
+    ],
+    "name": "existing-graph-and-rules",
+    "repomoor": "0.2.0",
+    "root": "<ROOT>",
+    "rules_verified": "2026-12-27",
+    "scan_truncated": false,
+    "schema_version": 1,
+    "start": ""
+   }
+  },
+  "check-text": {
+   "returncode": 0,
+   "stderr": [],
+   "stdout": [
+    "RepoMoor: what AI coding agents read in existing-graph-and-rules",
+    "",
+    "Claude Code: about 4 tokens every session",
+    "  + AGENTS.md  1 lines",
+    "",
+    "Codex: about 4 tokens every session",
+    "  + AGENTS.md  1 lines",
+    "",
+    "GitHub Copilot (CLI and cloud agent): about 4 tokens every session",
+    "  + AGENTS.md  1 lines",
+    "",
+    "Cursor: about 4 tokens every session",
+    "  + AGENTS.md  1 lines",
+    "",
+    "Gemini CLI: reads none of these files",
+    "  x AGENTS.md  not read: Gemini CLI looks for GEMINI.md unless context.fileName says otherwise",
+    "    To include it: Create .gemini/settings.json with {\"context\": {\"fileName\": [\"AGENTS.md\", \"GEMINI.md\"]}}",
+    "",
+    "0 error(s), 0 warning(s), 0 note(s). Nothing was changed.",
+    "Token counts are estimates (characters / 4) and cover this project's files only."
+   ]
   },
   "doctor-after-text": {
    "returncode": 0,

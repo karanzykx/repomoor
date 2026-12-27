@@ -1,0 +1,34 @@
+name: RepoMoor agent instructions check
+description: Find AGENTS.md, CLAUDE.md, Cursor and Copilot instructions that agents ignore or that are out of date.
+author: Karan Pandya
+branding:
+  icon: anchor
+  color: blue
+inputs:
+  path:
+    description: Project folder to check
+    default: "."
+  agents:
+    description: "Only these agents, comma separated: claude, codex, copilot, cursor, gemini"
+    default: ""
+  strict:
+    description: Fail the job on errors or warnings ("true" or "false")
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_AGENTS: ${{ inputs.agents }}
+        INPUT_STRICT: ${{ inputs.strict }}
+      run: |
+        python="$(command -v python3 || command -v python)"
+        args=()
+        if [ -n "$INPUT_AGENTS" ]; then args+=("--agents=$INPUT_AGENTS"); fi
+        # Report first, then annotations; only the last run decides the result.
+        report="$("$python" "$GITHUB_ACTION_PATH/repomoor.py" check ${args[@]+"${args[@]}"} -- "$INPUT_PATH")"
+        printf '%s\n' "$report"
+        printf '```\n%s\n```\n' "$report" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$INPUT_STRICT" = "true" ]; then args+=(--strict); fi
+        "$python" "$GITHUB_ACTION_PATH/repomoor.py" check --github ${args[@]+"${args[@]}"} -- "$INPUT_PATH"

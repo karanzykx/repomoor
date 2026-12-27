@@ -2,28 +2,28 @@
  "answers-bad-choice": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --answers: invalid choice for 'agents'; allowed: both, claude, cursor, other. No files changed."
+   "repomoor advise: error: --answers: invalid choice for 'agents'; allowed: both, claude, cursor, other. No files changed."
   ],
   "stdout": []
  },
  "answers-not-json": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --answers: answers file is not valid UTF-8 JSON. No files changed."
+   "repomoor advise: error: --answers: answers file is not valid UTF-8 JSON. No files changed."
   ],
   "stdout": []
  },
  "answers-too-deep": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --answers: answers file is nested too deeply. No files changed."
+   "repomoor advise: error: --answers: answers file is nested too deeply. No files changed."
   ],
   "stdout": []
  },
  "answers-unknown-key": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --answers: unknown answer key(s): 'agent'; allowed: agents, priority, pain, future_project, scope. No files changed."
+   "repomoor advise: error: --answers: unknown answer key(s): 'agent'; allowed: agents, priority, pain, future_project, scope. No files changed."
   ],
   "stdout": []
  },
@@ -58,35 +58,35 @@
  "catalog-with-apply": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --catalog cannot be combined with --apply, --integrate, or --doctor"
+   "repomoor advise: error: --catalog cannot be combined with --apply, --integrate, or --doctor"
   ],
   "stdout": []
  },
  "doctor-with-apply": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --doctor is read-only and cannot be combined with --apply or --integrate"
+   "repomoor advise: error: --doctor is read-only and cannot be combined with --apply or --integrate"
   ],
   "stdout": []
  },
  "integrate-without-apply": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --integrate requires --apply"
+   "repomoor advise: error: --integrate requires --apply"
   ],
   "stdout": []
  },
  "max-dirs-out-of-range": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: --max-dirs must be 1..200000"
+   "repomoor advise: error: --max-dirs must be 1..200000"
   ],
   "stdout": []
  },
  "missing-root": {
   "returncode": 2,
   "stderr": [
-   "repomoor.py: error: Project path does not exist or is not a directory"
+   "repomoor: error: Project path does not exist or is not a directory"
   ],
   "stdout": []
  },
@@ -94,7 +94,7 @@
   "returncode": 0,
   "stderr": [],
   "stdout": [
-   "0.1.0"
+   "0.2.0"
   ]
  }
 }

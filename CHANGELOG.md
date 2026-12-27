@@ -2,6 +2,18 @@
 
 All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and output can change between minor versions.
 
+## [0.2.0] - 2026-12-27
+
+RepoMoor now answers one question first: what does each AI coding agent actually read in this repository, and is it still true?
+
+- **New default command.** `repomoor [PATH]` shows the instruction files that Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI load at the start, load later, or never read. The rules come from each vendor's documentation, linked in `docs/AGENT_FILES.md`.
+- **Findings with fixes**, such as a `CLAUDE.md` that hides `AGENTS.md`, instructions over Codex's size limit, rule files that never load, duplicated text, broken imports, and paths, scripts or make targets that no longer exist.
+- `--agents`, `--from` for monorepos, `--strict` for CI, `--json`, `--github` and `--verbose`.
+- **Skill and plugin**, so a coding agent can run the check and propose fixes. **GitHub Action** that annotates the lines at fault.
+- `repomoor starter` drafts a short `AGENTS.md` from commands the project defines.
+- **Changed:** the questionnaire about extra tools moved to `repomoor advise`. Command lines with `--apply`, `--integrate`, `--doctor`, `--catalog`, `--answers`, `--non-interactive` or a scan limit still reach it. `--json` on its own now prints the new check.
+- **Fixed:** one very large folder could use up the scan limit, so projects next to it were missed. Folders are now scanned level by level.
+
 ## [0.1.0] - 2026-11-24
 
 First public preview.

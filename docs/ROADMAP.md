@@ -1,59 +1,33 @@
 # Roadmap
 
-All unchecked items are **planned, not shipped**. Priorities can change based on community feedback.
+Unchecked items are planned, not shipped. Issues and feedback change the order.
 
-## v0.1.0: first public preview (current)
+## v0.2: What do agents actually read? (current)
 
-- [x] Zero-install Python CLI (standard library only) with a POSIX shell launcher.
-- [x] Filename and manifest discovery, a short adaptive questionnaire, and `--answers FILE` for repeatable runs.
-- [x] Detection of existing agent rules and settings at the root and in subfolders, without reading global settings.
-- [x] Minimal stack recommendations with a reason code and evidence for every decision. Nothing is installed.
-- [x] Preview by default, create-only `--apply`, and `--integrate` that refuses whenever rules already exist.
-- [x] JSON output, a 19-tool research catalog, and a read-only `--doctor`.
-- [x] Race-safe file writer on Linux and macOS, bounded parsing and scan limits.
-- [x] Offline tests, including golden-output tests, on Linux, macOS and Windows.
+- [x] Per-agent view for Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI, with a source for each rule.
+- [x] Findings for hidden, duplicated, oversized, misnamed and out-of-date instructions.
+- [x] Monorepo support with `--from`, and `--agents` to check only what a team uses.
+- [x] CI support: `--strict`, `--github` and a GitHub Action.
+- [x] A skill, so an agent can run the check and propose fixes.
+- [x] `repomoor starter`: a short draft made only of commands the project defines.
 
 ## Next
 
-- [ ] Per-detection confidence (`observed`, `inferred`, `unknown`) with evidence paths.
-- [ ] Better parsing for more ecosystems: Yarn, Nx, Turborepo, Python monorepos, Java build systems.
-- [ ] Service-level profiles for mixed-language repositories.
-- [ ] A published JSON Schema for the answers file.
+- [ ] Publish to PyPI, so `uvx repomoor` works.
+- [ ] A baseline file, so a project with old findings can fail CI on new ones only.
+- [ ] More agents, each added only with a vendor document to cite.
+- [ ] Check that `paths`, `globs` and `applyTo` patterns still match at least one file.
+- [ ] Checks for skills: missing descriptions, broken links to bundled files.
+- [ ] SARIF output for GitHub code scanning.
 - [ ] Windows: junction handling and a race-safe writer.
-- [ ] A safe `--refresh` that shows exact changes and never overwrites without separate approval.
 
-## v0.4: Declarative integration planning
+## Parked
 
-- [ ] Implement typed adapters with a policy engine and dry-run-only install plans.
-- [ ] Start with a compatibility auditor for RTK, a Trail-Code project-local planning adapter and a graph adapter.
-- [ ] Model existing MCP tools without printing secrets or overwriting config.
-- [ ] Require pinned version, license check, capabilities, network and hook effect declaration.
-- [ ] Create per-tool conflict resolution reports rather than silent installation.
+The first version planned to install and benchmark third-party tools. That is parked. It would need the gates in the
+[adapter proposal](ADAPTER_SPEC.md) and the [benchmark method](BENCHMARKS.md), and nobody has asked for it.
 
-## v0.5: Controlled application and rollback (security gated)
+## Rules for every release
 
-- [ ] Transaction journal; explicit file ownership and rollback.
-- [ ] Harden path handling against concurrent symlink/file replacement.
-- [ ] Prove all default effects stay inside project in isolated platform tests.
-- [ ] Runtime health checks only for integrations the user explicitly authorized.
-- [ ] A clear opt-in consent UX for any subprocess or downloaded binaries.
-
-## v0.6: Benchmark and optimization loop
-
-- [ ] Pluggable task benchmark runner (Claude Code / Cursor where APIs and permissions allow).
-- [ ] Accurate accounting for cache reads/writes, time, attempts and tool invocation.
-- [ ] Task acceptance rubric and reproducible sample repos.
-- [ ] Report cost per accepted task and missing dependency incidents.
-- [ ] Evidence-based recommendations and a 'remove redundant tool' advisor.
-
-## Long-term research
-
-- Rule deduplication without violating priority/ownership of existing instructions.
-- Local-on-disk architectural decision memory; update only after human validation.
-- Service-scoped indexing based on topology and task-level demand.
-- An explainable policy engine that chooses one graph, one memory strategy, at most one specialist layer.
-- Cross-agent compatibility profiles, continuously tested against changing vendor formats.
-
-## Release gate
-
-No auto-install adapter ships until it passes the [adapter threat matrix](ADAPTER_SPEC.md) and [safety requirements](SAFETY.md). No token-reduction claims ship without the [benchmark protocol](BENCHMARKS.md) and published replicable task-level evidence.
+- No loading rule without a link to the vendor's documentation.
+- No savings claim without published, repeatable measurements.
+- New checks are tried on real public repositories first. A noisy check does not ship.

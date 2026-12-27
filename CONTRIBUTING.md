@@ -1,6 +1,6 @@
 # Contributing to RepoMoor
 
-Thanks for helping create a reliable, minimal-dependency AI development bootstrapper. The best contributions are small, testable improvements to project discovery, correctness, and safety.
+Thanks for helping. The most useful contributions are corrections to how an agent loads its files (with a link to the vendor's documentation) and real examples of false alarms.
 
 ## Start here
 
@@ -14,6 +14,7 @@ Thanks for helping create a reliable, minimal-dependency AI development bootstra
 ## Local development
 
 ```bash
+python3 repomoor.py .
 python3 repomoor.py examples/sample-monorepo --json
 python3 repomoor.py examples/sample-monorepo --doctor
 python3 repomoor.py --catalog

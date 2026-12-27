@@ -78,7 +78,7 @@ class DiscoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d).resolve()
             (root / ".mcp.json").write_text(json.dumps({"mcpServers":{"trail":{"command":"trail", "env":{"TOKEN":"SECRET-NEVER-ECHO"}}}}))
-            result = run_cli(root, "--json")
+            result = run_cli(root, "--non-interactive", "--json")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn("SECRET-NEVER-ECHO", result.stdout)
             self.assertIn("trail", json.loads(result.stdout)["signals"]["configured_graph_tools"])
@@ -280,7 +280,7 @@ class AnswersFileTests(unittest.TestCase):
 
 
 class ExplainableScoringTests(unittest.TestCase):
-    """P1-04: every decision carries a registered reason code and its evidence."""
+    """every decision carries a registered reason code and its evidence."""
 
     OUTCOME_LISTS = {"recommended": "recommended", "optional_pilots": "optional", "skipped_details": "skipped"}
 
@@ -367,7 +367,7 @@ class ExplainableScoringTests(unittest.TestCase):
 
 
 class WriterHardeningTests(unittest.TestCase):
-    """P0-01: safe_create never writes outside the root, follows a symlink, or overwrites."""
+    """safe_create never writes outside the root, follows a symlink, or overwrites."""
 
     MODES = ("dir_fd", "path_walk")
 
@@ -534,7 +534,7 @@ class WriterHardeningTests(unittest.TestCase):
 
 
 class ScanLimitTests(unittest.TestCase):
-    """P0-03: bounded directory walking with visible truncation reasons."""
+    """bounded directory walking with visible truncation reasons."""
 
     def test_normal_repository_is_not_truncated(self):
         with tempfile.TemporaryDirectory() as d:
@@ -595,7 +595,7 @@ class ScanLimitTests(unittest.TestCase):
 
 
 class ParseLimitTests(unittest.TestCase):
-    """P0-03: hostile manifests never crash, hang, or leak; problems are reported by path and code."""
+    """hostile manifests never crash, hang, or leak; problems are reported by path and code."""
 
     def _signals(self, files: dict[str, str]):
         d = tempfile.TemporaryDirectory()
@@ -675,7 +675,7 @@ class ParseLimitTests(unittest.TestCase):
 
 
 class RulePreservationTests(unittest.TestCase):
-    """P0-02: every known instruction location, root or nested, blocks --integrate for every
+    """every known instruction location, root or nested, blocks --integrate for every
     agent selection, and no pre-existing byte changes."""
 
     @staticmethod
@@ -790,20 +790,22 @@ class RulePreservationTests(unittest.TestCase):
 
 
 class ModuleBoundaryTests(unittest.TestCase):
-    """v0.3 split: keep layering, stdlib-only imports, and all writes inside fs.py."""
+    """Keep layering, stdlib-only imports, and all writes inside fs.py."""
 
     PKG = BASE / "src" / "repomoor"
     # Internal modules each module may import. cli is the only composition root.
     ALLOWED = {
         "constants": set(), "fs": set(), "parsing": set(), "recommender": set(), "catalog": set(),
+        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing"}, "output": set(),
+        "checks": {"fs", "inventory", "loading", "parsing", "scanner"}, "starter": {"checks", "fs", "loading", "parsing"},
         "questions": {"parsing"}, "scanner": {"constants", "fs", "parsing"}, "report": {"constants", "fs"},
         "doctor": {"constants", "fs", "parsing"},
-        "cli": {"catalog", "constants", "doctor", "fs", "parsing", "questions", "recommender", "report", "scanner"},
+        "cli": {"catalog", "checks", "inventory", "loading", "output", "starter", "constants", "doctor", "fs", "parsing", "questions", "recommender", "report", "scanner"},
         "__init__": set(), "__main__": {"cli"},
     }
     # Explicit stdlib allowlist (works on every supported Python). Process, network and
     # deletion modules such as subprocess, socket, urllib or shutil are deliberately absent.
-    STDLIB_ALLOWED = {"__future__", "argparse", "collections", "errno", "importlib", "json", "os", "pathlib", "re", "stat", "sys", "typing"}
+    STDLIB_ALLOWED = {"__future__", "argparse", "collections", "errno", "fnmatch", "importlib", "json", "os", "pathlib", "posixpath", "re", "stat", "sys", "typing"}
     WRITE_CALLS = {"write_text", "write_bytes", "mkdir", "makedirs", "fdopen", "rename", "replace", "unlink", "rmdir", "symlink_to", "touch", "chmod"}
 
     def _modules(self):
@@ -839,6 +841,9 @@ class ModuleBoundaryTests(unittest.TestCase):
                     continue
                 func = node.func
                 if isinstance(func, ast.Attribute):
+                    # str.replace(old, new) is fine; os.replace(...) and Path.replace(target) are not.
+                    if func.attr == "replace" and len(node.args) >= 2 and not (isinstance(func.value, ast.Name) and func.value.id == "os"):
+                        continue
                     self.assertNotIn(func.attr, self.WRITE_CALLS, f"{name} calls .{func.attr}()")
                     self.assertFalse(func.attr == "open" and isinstance(func.value, ast.Name) and func.value.id == "os", f"{name} calls os.open")
                 if isinstance(func, ast.Name) and func.id == "open" or isinstance(func, ast.Attribute) and func.attr == "open":

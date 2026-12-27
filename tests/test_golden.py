@@ -61,8 +61,10 @@ FIXTURES: dict[str, dict[str, str]] = {
 ANSWERS = {"agents": "claude", "priority": "correctness", "pain": "impact"}
 # (name, extra args). "{answers}" is replaced with the answers file path.
 RUNS: list[tuple[str, list[str]]] = [
+    ("check-text", []),
+    ("check-json", ["--json"]),
     ("preview-text", ["--non-interactive"]),
-    ("preview-json", ["--json"]),
+    ("preview-json", ["--non-interactive", "--json"]),
     ("answers-json", ["--answers", "{answers}", "--json"]),
     ("small-dir-budget-json", ["--max-dirs", "2", "--json"]),
     ("doctor-before", ["--doctor", "--json"]),

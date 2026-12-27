@@ -56,7 +56,7 @@ AGENT_PATHS = {
     ".gitnexus": "GitNexus local project state",
     "repomix.config.json": "Repomix project configuration",
     "repomix.config.ts": "Repomix project configuration",
-    # Further project-local instruction locations (P0-02). Never global/user paths.
+    # Further project-local instruction locations. Never global/user paths.
     "CLAUDE.local.md": "Claude Code personal project instructions",
     ".claude/CLAUDE.md": "Claude Code instructions",
     ".claude/commands": "Claude Code project slash commands",
@@ -116,9 +116,10 @@ def enumerate_repo(root: Path, max_files: int, max_depth: int, max_dirs: int = M
             nested_rules.append(rel)
         else:
             reasons.add("max_nested_rules")
-    stack: list[tuple[Path, int]] = [(root, 0)]
+    # Breadth first: one huge or deep folder must not use up the budget before its siblings are seen.
+    stack: collections.deque[tuple[Path, int]] = collections.deque([(root, 0)])
     while stack:
-        directory, depth = stack.pop()
+        directory, depth = stack.popleft()
         dirs_seen += 1
         listing = []
         try:
