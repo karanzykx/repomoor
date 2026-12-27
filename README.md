@@ -90,7 +90,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: karanzykx/repomoor@v0.3.0
+      - uses: karanzykx/repomoor@v0.3.1
         with:
           agents: claude,codex   # optional: only the agents your team uses
 ```
