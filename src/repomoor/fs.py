@@ -113,6 +113,36 @@ def _split_relative(rel: str) -> list[str] | None:
     return parts
 
 
+def is_plain_relative(rel: str) -> bool:
+    """A project-relative path with no '..', '.', empty part, drive or backslash."""
+    return _split_relative(rel) is not None
+
+
+def kind_of(root: Path, rel: str) -> str:
+    """'file', 'folder', 'other', 'absent', 'outside' (a link that leaves root) or 'unreadable'. Names must match
+    in upper and lower case on every system, because a checkout on Linux will be strict about it."""
+    parts = _split_relative(rel)
+    if parts is None:
+        return "outside"
+    folder = root
+    for part in parts:
+        try:
+            with os.scandir(folder) as entries:
+                if not any(entry.name == part for entry in entries):
+                    return "absent"
+        except (FileNotFoundError, NotADirectoryError):
+            return "absent"
+        except OSError:
+            return "unreadable"
+        folder = folder / part
+        if folder.is_symlink():
+            if resolves_inside(root, folder.relative_to(root).as_posix()) is None:
+                return "outside"
+            if not folder.exists():
+                return "absent"
+    return "file" if folder.is_file() else "folder" if folder.is_dir() else "other"
+
+
 def safe_create(root: Path, rel: str, contents: str) -> str:
     """Create `root/rel` with `contents` only if nothing exists there. Never overwrites,
     never follows a symlink, never writes outside `root`. Returns a status string."""

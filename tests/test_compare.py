@@ -175,8 +175,19 @@ class LoadingTests(Snapshots):
         nested = {f"p{i}/AGENTS.md": "x\n" for i in range(30)}
         r = self.compare(nested, {**nested, "CLAUDE.md": "c\n"})
         lost = [f for f in r["new"] if f["code"] == "instructions-lost" and f["agent"] == "claude"]
+        self.assertIn("@AGENTS.md", lost[0]["fix"])
         self.assertEqual(len(lost), 1)
         self.assertIn("and 29 more", lost[0]["message"])
+
+    def test_a_hidden_root_file_does_not_cover_for_hidden_nested_ones(self):
+        files = {"AGENTS.md": "a\n", "db/AGENTS.md": "d\n"}
+        r = self.compare(files, {**files, "CLAUDE.md": "c\n"})
+        self.assertEqual([(f["code"], f["subject"]) for f in r["new"] if f["agent"] == "claude" and f["level"] != "note"],
+                         [("agents-md-hidden", "AGENTS.md"), ("instructions-lost", "db/AGENTS.md")])
+        half = self.compare(files, {**files, "CLAUDE.md": "@AGENTS.md\n"})
+        self.assertEqual(self.codes(half["new"]), [("instructions-lost", "db/AGENTS.md")])
+        fixed = self.compare(files, {**files, "CLAUDE.md": "@AGENTS.md\n", "db/CLAUDE.md": "@AGENTS.md\n"})
+        self.assertEqual((fixed["status"], fixed["new"]), ("clean", []))
 
     def test_deleting_is_shown_but_is_not_a_problem_by_itself(self):
         r = self.compare({"AGENTS.md": "a\n", ".claude/rules/r.md": "r\n"}, {"AGENTS.md": "a\n"})

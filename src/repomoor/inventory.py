@@ -46,21 +46,25 @@ def take_inventory(root: Path) -> dict[str, Any]:
     dirs: set[str] = set()
     linked_dirs: list[str] = []
     unlisted: list[str] = []
+    skipped: set[str] = set()
+    listed: set[str] = set()  # folders whose every entry was seen
     truncated = False
     queue: collections.deque[tuple[str, int]] = collections.deque([("", 0)])
     while queue:
         rel_dir, depth = queue.popleft()
         try:
             with os.scandir(root / rel_dir) as handle:
-                entries = []
+                entries, whole = [], True
                 for entry in handle:
                     if len(entries) == MAX_DIR_ENTRIES:
-                        truncated = True
+                        truncated, whole = True, False
                         break
                     entries.append(entry)
         except OSError:
             unlisted.append(rel_dir or ".")
             continue
+        if whole:
+            listed.add(rel_dir)
         for entry in sorted(entries, key=lambda e: e.name):
             rel = f"{rel_dir}/{entry.name}" if rel_dir else entry.name
             try:
@@ -73,8 +77,10 @@ def take_inventory(root: Path) -> dict[str, Any]:
                 elif entry.is_dir(follow_symlinks=False):
                     dirs.add(rel)
                     if entry.name in SKIP_DIRS or entry.name == ".git" or rel == ".claude/worktrees":
+                        skipped.add(rel)
                         continue
                     if prune and entry.name not in AGENT_DIRS and is_ignored(rel, patterns):
+                        skipped.add(rel)
                         continue
                     if depth >= MAX_DEPTH or len(dirs) >= MAX_DIRS:
                         truncated = True
@@ -87,4 +93,5 @@ def take_inventory(root: Path) -> dict[str, Any]:
         if len(files) >= MAX_FILES:
             truncated = truncated or bool(queue)
             break
-    return {"files": files, "dirs": dirs, "linked": linked_dirs, "ignore": patterns, "truncated": truncated, "unlisted": unlisted}
+    return {"files": files, "dirs": dirs, "linked": linked_dirs, "ignore": patterns, "truncated": truncated, "unlisted": unlisted, "skipped": skipped,
+            "listed": listed}

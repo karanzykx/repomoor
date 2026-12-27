@@ -1,40 +1,48 @@
 # RepoMoor ⚓
 
-**See which instruction files each AI coding agent really reads in your repository, and which ones are ignored, broken or out of date.**
+**Regression tests for the instructions your AI coding agents depend on.**
 
 [![CI](https://github.com/karanzykx/repomoor/actions/workflows/ci.yml/badge.svg)](https://github.com/karanzykx/repomoor/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/karanzykx/repomoor?label=release)](https://github.com/karanzykx/repomoor/releases/latest)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-You wrote an `AGENTS.md`. Then someone added a small `CLAUDE.md`, and Claude Code silently stopped reading your `AGENTS.md`.
-Gemini CLI never read it at all. Nobody got an error.
+Your team wrote down how to work in this repository. Then someone adds a three-line `CLAUDE.md`, and Claude Code silently
+stops reading your `AGENTS.md`. The code compiles, the tests pass, and nobody gets an error. The agent just starts to
+ignore your rules.
 
-RepoMoor shows this for Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI. It is one read-only command: no
-network calls, no API keys, no dependencies, and it never edits your files.
+That is a context regression: a change to the repository that changes what your agents are told. RepoMoor finds it in the pull
+request that causes it. It works for Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI, runs offline, needs no API key
+and never edits your files.
 
 ## Example
 
-A repository with a good `AGENTS.md` and a three-line `CLAUDE.md` that says "see AGENTS.md":
+A pull request adds two reasonable-looking files. The project's own tests still pass. RepoMoor reports:
 
 ```text
-$ repomoor . --agents claude,codex
+Contracts
 
-Claude Code: about 21 tokens every session
-  + CLAUDE.md  3 lines
-  x AGENTS.md  not read: CLAUDE.md exists, so Claude Code reads that instead
+  Stable: 2   Broken: 3   Fixed: 0   Already failing: 0   Unknown: 0
 
-Codex: about 90 tokens every session
-  + AGENTS.md  21 lines
-
-Findings
-
-  WARN  CLAUDE.md  Claude Code does not load AGENTS.md, because CLAUDE.md exists. CLAUDE.md
-        mentions AGENTS.md in words, so Claude sees it only if it decides to open the file.  [agents-md-hidden]
-        Fix: Add the line @AGENTS.md to CLAUDE.md
+  BROKE shared-engineering-rules  claude
+        Claude Code does not load AGENTS.md: CLAUDE.md exists, so Claude Code reads that instead.
+  BROKE database-guidance  codex  packages/db
+        Codex does not load packages/db/AGENTS.md: packages/db/AGENTS.override.md takes its place.
+  BROKE claude-context-budget  claude (warning)
+        Claude Code loads about 1,975 tokens at the start. The budget is 1,500.
+        Before: about 35. After: about 1,975. Budget: 1,500 estimated tokens.
 ```
 
-`+` is loaded every session, `~` is loaded later when relevant, `x` is not read.
+This is real output. Reproduce it, and the repair, from a clone with `python3 examples/context_regression.py`.
+
+It also happens in practice. Replaying a [large refactor in cal.com](https://github.com/calcom/cal.com/commit/ab21c7f805a089fa3a11ffd61c4a9aecc349c16c),
+RepoMoor reports a path that its `AGENTS.md` still names after the file was deleted.
+
+## How it works
+
+1. **Predict.** RepoMoor reads your files and applies each vendor's [documented loading rules](docs/AGENT_FILES.md) to work out what each agent receives.
+2. **Declare.** You list what you rely on in a small [contract file](docs/CONTRACTS.md). This is optional.
+3. **Compare.** On each pull request it compares both versions and reports only what the change breaks, worsens or fixes.
 
 ## Run it
 
@@ -87,16 +95,25 @@ jobs:
           agents: claude,codex   # optional: only the agents your team uses
 ```
 
-```text
-Claude Code: about 16 -> 3 tokens every session (-13)
-  x AGENTS.md  no longer loaded: CLAUDE.md exists, so Claude Code reads that instead
-  + CLAUDE.md  now loaded every session
-```
-
 If the version before the change is not available, the Action lists every problem and says that nothing was compared.
 Set `missing-base: fail` to fail the job instead.
 
-## What it finds
+## Contracts
+
+```json
+{
+  "schema_version": 1,
+  "contracts": [
+    { "id": "shared-rules", "kind": "instruction_loaded", "agents": ["claude", "codex"], "path": "AGENTS.md", "required_state": "always" },
+    { "id": "claude-budget", "kind": "max_startup_tokens", "agents": ["claude"], "maximum": 5000, "severity": "warning" }
+  ]
+}
+```
+
+Save this as `.repomoor/contracts.json` and run `repomoor verify . --strict`. In pull requests the contracts from before the change are
+enforced, so a change cannot pass by editing the contract it breaks. [Full description](docs/CONTRACTS.md).
+
+## What it finds without contracts
 
 | Problem | Example |
 |---|---|
@@ -123,6 +140,7 @@ gave Gemini CLI nothing at the start, and 9 gave Codex nothing.
 | `--from packages/api` | Shows what loads when an agent starts in a subfolder of a monorepo |
 | `--strict` | Exits with 1 on errors or warnings, for CI |
 | `--json`, `--github`, `--verbose` | Machine-readable output, GitHub annotations, full lists |
+| `repomoor verify [PATH]` | Checks the project's contracts |
 | `repomoor compare BEFORE [AFTER]` | Shows what changed for each agent between two copies of a project |
 | `repomoor starter [PATH]` | Prints a short `AGENTS.md` draft from commands your project defines. `--write` creates it only if no agent instructions exist |
 | `repomoor advise [PATH]` | The questionnaire from version 0.1 about optional extra tools. See the [operator guide](docs/OPERATOR_GUIDE.md) |
@@ -135,18 +153,25 @@ If you run it from a clone, replace `repomoor` with `python3 repomoor.py`.
 inference cost by over 20%. So RepoMoor does not write an architecture overview for you. It lists the commands it can
 prove and leaves room for the rules only you know.
 
+## What it cannot tell you
+
+- **Whether an agent really loaded a file.** Results are predictions from documentation. RepoMoor runs no agent, and personal settings can change what loads.
+- **Whether an agent follows the instructions**, or whether the code it writes is right.
+- **The exact token count.** Counts are estimates (characters / 4).
+
+Comparing predictions with what agents report is planned, not built. See the [roadmap](docs/ROADMAP.md).
+
 ## Safety
 
 - Reads names, manifests and instruction files inside the folder you choose. It never looks at your home folder or global settings.
 - Never runs project code, package scripts, hooks or MCP servers.
 - Never follows a link out of the project, and never overwrites a file.
-- Token counts are estimates (characters / 4), not measured usage.
 
 More in the [safety model](docs/SAFETY.md).
 
 ## Documentation
 
-[Agent file reference](docs/AGENT_FILES.md) · [FAQ](docs/FAQ.md) · [Architecture](docs/ARCHITECTURE.md) ·
+[Contracts](docs/CONTRACTS.md) · [Agent file reference](docs/AGENT_FILES.md) · [FAQ](docs/FAQ.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Safety model](docs/SAFETY.md) · [Operator guide](docs/OPERATOR_GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contributing and license

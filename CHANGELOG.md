@@ -4,6 +4,9 @@ All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and out
 
 ## [0.3.0] - Unreleased
 
+- **New: instruction contracts.** Declare in `.repomoor/contracts.json` which files each agent must receive, which files must exist and how much text may load at the start. `repomoor verify` checks them, with distinct exit statuses for failed, incomplete and nothing to verify. `compare` and the GitHub Action enforce the contracts from before a change, so a pull request cannot pass by editing the contract it breaks. See `docs/CONTRACTS.md`.
+- **New:** `examples/context_regression.py` shows a change that passes its tests but breaks what the agents are told, and its repair.
+- Files imported by a `CLAUDE.md` or `AGENTS.md` in a subfolder now count as loaded when the agent works there.
 - **New: `repomoor compare BEFORE [AFTER]`.** Shows what a change does to agent instructions: which agents gain or lose files, the change in estimated tokens, new problems and fixed ones. Older problems are left out.
 - Comparisons match findings by what they are about, never by their wording, so problems whose names differ only in a number stay apart. An existing problem that grows a lot is reported as worse, and agents are matched by name.
 - Each agent's files now have a loading state: `always`, `conditional`, `not_loaded`, `absent` or `unknown`. Whatever a scan could not settle is listed as not verified instead of deleted or fixed.

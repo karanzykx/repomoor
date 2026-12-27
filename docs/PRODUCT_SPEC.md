@@ -1,10 +1,34 @@
 # Product specification (PRD)
 
-**Product:** RepoMoor | **Status:** Alpha / evolving | **Last reviewed:** 2026-11-18
+**Product:** RepoMoor | **Status:** Alpha / evolving | **Last reviewed:** 2026-12-27
+
+## Direction
+
+**Problem.** Teams cannot tell whether a change to a repository, its agent instructions or an agent version changes how their coding agents work.
+
+**First users.** Teams with several coding agents on one codebase, platform teams, monorepo maintainers, and leads responsible for shared conventions.
+
+**What RepoMoor answers, in this order.** Each layer is separate evidence, and none implies the next.
+
+| Question | Status |
+|---|---|
+| What is an agent expected to receive? | Shipped, as a prediction |
+| Which important instructions did a change take away? | Shipped, with contracts and comparison |
+| What did the agent demonstrably receive? | Planned |
+| Which engineering rules did the agent break? | Planned |
+
+**Principles.** Local, deterministic, standard library only. A prediction is never called an observation. Delivery of an instruction is not
+compliance, and compliance is not correct code. Unknown is not a pass.
+
+**Not planned.** Dashboards, a quality score, a generator for long instruction files, automatic repairs, an MCP server without a proven need.
+
+---
+
+# Historical specification of the advisor (version 0.1)
+
+Everything below describes `repomoor advise` and its original goals. It is kept for reference and does not set the current direction.
 
 ## Problem statement
-
-Each AI coding agent reads different instruction files, the rules change often, and nothing tells you when a file is ignored or out of date. Since v0.2 the main job is to show that and help fix it. The rest of this page describes the older advisor (`repomoor advise`).
 
 AI coding tools repeatedly scan unrelated files, re-investigate architectural decisions, and handle verbose terminal output. Installing a blanket collection of MCP servers can increase overhead, tool confusion, and maintenance while providing no proven gain. Project size and architecture differ, so a universal stack is inappropriate.
 

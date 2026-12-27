@@ -1,34 +1,49 @@
 # Roadmap
 
-Unchecked items are planned, not shipped. Issues and feedback change the order.
+Goal: a team can tell whether a change breaks what its coding agents are told, and later, whether the agents still work within
+the team's rules. Unchecked items are not built. Order can change with feedback.
 
-## v0.2: What do agents actually read? (current)
+## 1. Correct regression engine (0.3)
 
-- [x] Per-agent view for Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI, with a source for each rule.
-- [x] Findings for hidden, duplicated, oversized, misnamed and out-of-date instructions.
-- [x] Monorepo support with `--from`, and `--agents` to check only what a team uses.
-- [x] CI support: `--strict`, `--github` and a GitHub Action.
-- [x] A skill, so an agent can run the check and propose fixes.
-- [x] `repomoor starter`: a short draft made only of commands the project defines.
+- [x] What each agent reads, predicted from vendor documentation, with loading states instead of prose.
+- [x] New, fixed, worsened and unverified problems, matched by structured identity.
+- [x] A GitHub Action that compares a pull request with the exact version before it, in one run.
 
-## Next
+## 2. Instruction contracts (0.3)
+
+- [x] `instruction_loaded`, `file_exists` and `max_startup_tokens` in a strictly validated JSON file.
+- [x] The contracts from before a change are enforced on it.
+
+## 3. Scope coverage
+
+- [ ] One table of folders, agents and declared contracts.
+- [ ] Which folders and contracts a changed instruction file touches.
+- [ ] Rule patterns (`paths`, `globs`, `applyTo`) that no longer match any file, only where the vendor documents the matching.
+
+## 4. Runtime evidence
+
+- [ ] Read a small, sanitised record of what an agent reports it loaded, and compare it with the prediction.
+- [ ] One adapter, only for a diagnostic the vendor documents.
+
+## 5. Behavioural verification
+
+- [ ] Check externally recorded evidence against simple rules: files that must not change, changes that must come together, test results.
+
+## 6. Isolated execution (optional, separate)
+
+- [ ] A design for running agents in a sandbox, outside this package. The static tool will keep working without it.
+
+## Smaller items
 
 - [ ] Publish to PyPI, so `uvx repomoor` works.
-- [x] Pull request check that reports only what a change makes worse (`repomoor compare`).
-- [ ] Compare the predicted files with what an agent reports it really loaded.
-- [ ] More agents, each added only with a vendor document to cite.
-- [ ] Check that `paths`, `globs` and `applyTo` patterns still match at least one file.
-- [ ] Checks for skills: missing descriptions, broken links to bundled files.
-- [ ] SARIF output for GitHub code scanning.
 - [ ] Windows: junction handling and a race-safe writer.
-
-## Parked
-
-The first version planned to install and benchmark third-party tools. That is parked. It would need the gates in the
-[adapter proposal](ADAPTER_SPEC.md) and the [benchmark method](BENCHMARKS.md), and nobody has asked for it.
+- [ ] SARIF output for GitHub code scanning.
 
 ## Rules for every release
 
 - No loading rule without a link to the vendor's documentation.
-- No savings claim without published, repeatable measurements.
+- No savings or quality claim without published, repeatable measurements.
 - New checks are tried on real public repositories first. A noisy check does not ship.
+- Unknown is never reported as a pass, and a prediction is never called an observation.
+
+The tool installers and benchmarks planned for the first version are parked. See the [adapter proposal](ADAPTER_SPEC.md).

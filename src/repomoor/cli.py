@@ -2,6 +2,7 @@
 """Command line entry point (stdlib only).
 
     repomoor [PATH]            what each AI coding agent reads here, and what is broken
+    repomoor verify [PATH]     check the instruction contracts a project declares
     repomoor compare A [B]     what changed between two copies of a project
     repomoor starter [PATH]    draft a short AGENTS.md from verified commands
     repomoor advise [PATH]     the v0.1 questionnaire about extra tools
@@ -18,14 +19,15 @@ import sys
 
 # Re-exported so `from repomoor import cli; cli.<name>` keeps working for v0.2 callers and tests.
 from .catalog import load_catalog
-from .checks import FINDING_CODES, check
+from .checks import FINDING_CODES, check, completeness
 from .compare import compare
+from .contracts import DEFAULT_PATH, ContractError, BLOCKING, compare_contracts, evaluate, load, summary
 from .constants import OUTPUT_DIR, VERSION
 from .doctor import check_project
 from .fs import MAX_MANIFEST_BYTES, is_local_regular_file, local_exists, read_bounded, safe_create, safe_read
 from .inventory import take_inventory
 from .loading import NAMES, VERIFIED, Files, instruction_files
-from .output import ci_report, compare_report, github_annotations, text_report
+from .output import ci_report, compare_report, contract_findings, github_annotations, text_report, verify_report
 from .parsing import MAX_JSON_DEPTH, parse_json
 from .questions import (ANSWERS_VERSION_KEY, MAX_ANSWERS_BYTES, QUESTIONS, AnswersError,
                         answers_from_user, choose, load_answers_file)
@@ -37,6 +39,7 @@ from .scanner import (MAX_DIR_ENTRIES, MAX_DIRS_DEFAULT, AGENT_PATHS, INSTRUCTIO
                       enumerate_repo, project_signals)
 
 
+EXIT_FAILED, EXIT_USAGE, EXIT_INCOMPLETE, EXIT_NOTHING = 1, 2, 3, 4
 ADVISOR_FLAGS = {"--catalog", "--doctor", "--apply", "--integrate", "--non-interactive", "--answers", "--max-files", "--max-depth", "--max-dirs"}
 
 
@@ -48,6 +51,8 @@ def main(argv: list[str] | None = None) -> int:
         return advise_main(argv[1:])
     if argv[:1] == ["compare"]:
         return compare_main(argv[1:])
+    if argv[:1] == ["verify"]:
+        return verify_main(argv[1:])
     if argv[:1] == ["starter"]:
         return starter_main(argv[1:])
     if any(a.split("=")[0] in ADVISOR_FLAGS for a in argv):  # v0.1 command lines keep working
@@ -118,21 +123,86 @@ def compare_main(argv: list[str]) -> int:
     agents = _agents(parser, args.agents)
     before, after = _project(parser, args.before), _project(parser, args.after)
     inventories = take_inventory(before), take_inventory(after)
-    results = [check(root, inv, _start(parser, root, args.start, must_exist=root == after), agents, args.agents is not None)
-               for root, inv in zip((before, after), inventories)]
-    result = compare(*results, *(set(inv["files"]) for inv in inventories))
+    files = [Files(root, inv) for root, inv in zip((before, after), inventories)]
+    results = [check(root, inv, _start(parser, root, args.start, must_exist=root == after), agents, args.agents is not None, read)
+               for root, inv, read in zip((before, after), inventories, files)]
+    result = compare(*results, *(read.present for read in files), _compared_contracts(files, inventories, agents))
     if args.json:
         print(json.dumps({"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, **result}, indent=2, ensure_ascii=True))
     elif args.github or args.ci:
+        broken = result["contracts"] or {"results": [], "problems": []}
+        contracts = contract_findings([row["result"] for row in broken["results"] if row["change"] in BLOCKING + ("incomplete",)], files[1].present, DEFAULT_PATH)
+        contracts += [{"level": "error" if p["side"] == "after" else "warning", "code": "contract file", "path": DEFAULT_PATH, "line": 0, "message": p["message"], "fix": ""}
+                      for p in broken["problems"]]
         worse = [c["finding"] for c in result["changed"] if c["change"] in ("worsened", "severity-raised")]
-        lines = github_annotations({"findings": result["new"] + worse}, _checkout_prefix(after))
+        lines = github_annotations({"findings": contracts + result["new"] + worse}, _checkout_prefix(after))
         if args.ci:
             print(ci_report(compare_report(result), lines, args.ci))
         elif lines:
             print(lines)
     else:
         print(compare_report(result))
-    return 1 if args.strict and result["status"] == "regressed" else 0
+    if not args.strict:
+        return 0
+    # Contracts are how a team says what has to be verified, so not being able to is a failure for them alone.
+    unsettled = result["contracts"] and result["contracts"]["status"] == "incomplete"
+    return EXIT_FAILED if result["status"] == "regressed" else EXIT_INCOMPLETE if unsettled else 0
+
+
+def _compared_contracts(files: list[Files], inventories: tuple, agents: list[str]) -> dict | None:
+    sides: list[list[dict] | None] = []
+    problems: dict[str, list[str]] = {"before": [], "after": []}
+    for name, read in zip(problems, files):
+        try:
+            sides.append(load(read.root))
+        except ContractError as exc:
+            sides.append(None)
+            problems[name] = exc.problems
+    baseline, candidate = sides
+    if baseline is None and candidate is None and not any(problems.values()):
+        return None
+    before, after = (evaluate(baseline or [], read, inv, agents) for read, inv in zip(files, inventories))
+    return compare_contracts(baseline, candidate, before, after, evaluate(candidate or [], files[1], inventories[1], agents), problems)
+
+
+def verify_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="repomoor verify", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Check the instruction contracts a project declares: which files each agent must receive, which files\n"
+                    "must exist, and how much text may load at the start. Read-only; no agent is run.",
+        epilog="exit status:\n  0  every contract holds, or --strict was not given\n  1  a contract failed (with --strict)\n"
+               "  2  wrong usage, or the contract file is not usable\n  3  something could not be verified (with --strict)\n"
+               "  4  there was nothing to verify (with --strict)\n\nThe format is described in docs/CONTRACTS.md.")
+    parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
+    parser.add_argument("--contracts", metavar="FILE", help=f"contract file inside the project (default: {DEFAULT_PATH})")
+    parser.add_argument("--agents", metavar="LIST", help="only these agents, comma separated: " + ", ".join(NAMES))
+    parser.add_argument("--strict", action="store_true", help="use the exit status to report failed, incomplete or missing verification")
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    args = parser.parse_args(argv)
+    root, agents = _project(parser, args.root), _agents(parser, args.agents)
+    try:
+        contracts = load(root, args.contracts or DEFAULT_PATH)
+    except ContractError as exc:
+        return _unusable(exc)
+    if contracts is None and args.contracts:
+        return _unusable(ContractError(["the contract file does not exist"]))
+    inventory = take_inventory(root)
+    files = Files(root, inventory)
+    results = evaluate(contracts or [], files, inventory, agents)
+    skipped = sum(len(set(c.get("agents", ())) - set(agents)) for c in contracts or [])
+    message = (f"No contracts are configured. Declare them in {DEFAULT_PATH}." if contracts is None else "The contract file lists no contracts." if not contracts
+               else "None of the contracts is about the agents given with --agents.")
+    result = {"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, "name": root.name or str(root), **summary(results),
+              "message": message if not results else "", "skipped": skipped, "results": results, "completeness": completeness(files, inventory)}
+    print(json.dumps(result, indent=2, ensure_ascii=True) if args.json else verify_report(result))
+    return {"pass": 0, "fail": EXIT_FAILED, "incomplete": EXIT_INCOMPLETE, "none": EXIT_NOTHING}[result["status"]] if args.strict else 0
+
+
+def _unusable(exc: ContractError) -> int:
+    for problem in exc.problems[:20]:
+        print("repomoor: contract file: " + "".join(ch if ch.isprintable() else "?" for ch in problem), file=sys.stderr)
+    print("repomoor: nothing was verified.", file=sys.stderr)
+    return EXIT_USAGE
 
 
 def check_main(argv: list[str]) -> int:
@@ -140,7 +210,7 @@ def check_main(argv: list[str]) -> int:
         prog="repomoor", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Show which instruction files each AI coding agent reads in a project, and find the ones that\n"
                     "are ignored, broken or out of date. Read-only, offline, no installs.",
-        epilog="other commands:\n  repomoor compare BEFORE [AFTER]  what a change does to agent instructions\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
+        epilog="other commands:\n  repomoor verify [PATH]    check the contracts in .repomoor/contracts.json\n  repomoor compare BEFORE [AFTER]  what a change does to agent instructions\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
                "  repomoor advise [PATH]    questionnaire about optional extra tools (see advise --help)\n\n"
                f"Loading rules were last checked against the vendors' documentation on {VERIFIED}.")
     parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
@@ -157,7 +227,9 @@ def check_main(argv: list[str]) -> int:
     root = _project(parser, args.root)
     agents = _agents(parser, args.agents)
     start = _start(parser, root, args.start)
-    result = check(root, take_inventory(root), start, agents, args.agents is not None)
+    inventory = take_inventory(root)
+    files = Files(root, inventory)
+    result = check(root, inventory, start, agents, args.agents is not None, files)
     result = {"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, "name": root.name or str(root),
               "root": str(root), "given": args.root, "start": start, **result}
     if args.json:
@@ -166,12 +238,33 @@ def check_main(argv: list[str]) -> int:
     elif args.github or args.ci:
         lines = github_annotations(result, _checkout_prefix(root))
         if args.ci:
-            print(ci_report(text_report(result), lines, args.ci))
+            return _check_in_ci(result, files, inventory, agents, lines, args)
         elif lines:
             print(lines)
     else:
         print(text_report(result, args.verbose))
     return 1 if args.strict and (result["counts"]["error"] or result["counts"]["warning"]) else 0
+
+
+def _check_in_ci(result: dict, files: Files, inventory: dict, agents: list[str], lines: str, args: argparse.Namespace) -> int:
+    """The GitHub Action without a version to compare with: the findings and the contracts, from one run."""
+    text, failed = text_report(result), bool(result["counts"]["error"] or result["counts"]["warning"])
+    try:
+        contracts = load(files.root)
+    except ContractError as exc:
+        text += "\n\nThe contract file is not usable: " + "; ".join("".join(ch if ch.isprintable() else "?" for ch in p) for p in exc.problems[:20])
+        print(ci_report(text, "\n".join(x for x in (lines, "::error title=RepoMoor contract file::The contract file is not usable, see the report.") if x), args.ci))
+        return EXIT_USAGE if args.strict else 0
+    code = EXIT_FAILED if failed else 0
+    if contracts:
+        checked = evaluate(contracts, files, inventory, agents)
+        verdict = {"name": result["name"], **summary(checked), "results": checked, "skipped": 0, "message": "None of the contracts is about the agents given."}
+        text += "\n\n" + verify_report(verdict)
+        more = github_annotations({"findings": contract_findings(checked, files.present, DEFAULT_PATH)}, _checkout_prefix(files.root))
+        lines = "\n".join(x for x in (lines, more) if x)
+        code = code or {"fail": EXIT_FAILED, "incomplete": EXIT_INCOMPLETE}.get(verdict["status"], 0)
+    print(ci_report(text, lines, args.ci))
+    return code if args.strict else 0
 
 
 def starter_main(argv: list[str]) -> int:

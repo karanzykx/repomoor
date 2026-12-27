@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "contracts": [
+    {
+      "id": "repository-rules",
+      "kind": "instruction_loaded",
+      "agents": ["claude", "codex", "copilot", "cursor"],
+      "path": "AGENTS.md",
+      "required_state": "always"
+    },
+    { "id": "safety-model", "kind": "file_exists", "path": "docs/SAFETY.md" },
+    { "id": "short-instructions", "kind": "max_startup_tokens", "agents": ["claude"], "maximum": 1000, "severity": "warning" }
+  ]
+}

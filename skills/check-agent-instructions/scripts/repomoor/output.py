@@ -72,6 +72,8 @@ def compare_report(result: dict[str, Any]) -> str:
         out.append("")
     if quiet:
         out += ["No change for " + ", ".join(quiet) + ".", ""]
+    if result["contracts"]:
+        out += _contract_changes(result["contracts"])
     if result["new"]:
         out += ["New problems", "", *_finding_lines(result["new"]), ""]
     for title, kinds in (("Got worse", ("worsened", "severity-raised")), ("Got better", ("improved", "severity-lowered"))):
@@ -95,7 +97,9 @@ def compare_report(result: dict[str, Any]) -> str:
     counts = result["counts"]
     out.append(f"{counts['error']} new error(s), {counts['warning']} new warning(s), {counts['note']} new note(s), {result['existing']} unchanged, {len(result['fixed'])} fixed.")
     partly = " Some of it could not be verified, see above."
-    out.append({"regressed": f"Result: this change adds or worsens {result['regressions']} problem(s)." + (partly if result["completeness"]["status"] == "partial" else ""),
+    broken = result["contracts"]["blocking"] if result["contracts"] else 0
+    what = " and ".join([f"breaks {broken} contract check(s)"] * bool(broken) + [f"adds or worsens {result['regressions']} problem(s)"] * bool(result["regressions"]))
+    out.append({"regressed": f"Result: this change {what}." + (partly if result["completeness"]["status"] == "partial" else ""),
                 "incomplete": "Result: no new problem was found, but the comparison is incomplete.",
                 "clean": "Result: this change adds no problems."}[result["status"]])
     return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
@@ -112,6 +116,74 @@ def _transition(item: dict[str, Any]) -> str:
     if item["before"] in ("absent", "unknown") and item["after"] == "not_loaded":
         text = "not loaded" + why
     return f"  {mark} {item['path']}  {text}"
+
+
+MARK = {"pass": "PASS", "fail": "FAIL", "unknown": "?"}
+BASIS = "Predicted from each vendor's documented loading rules. No agent was run."
+
+
+def _where(item: dict[str, Any]) -> str:
+    return "  ".join(x for x in (item["contract_id"], item["agent"], item["scope"] if item["scope"] not in ("", ".") else "") if x)
+
+
+def _contract_lines(item: dict[str, Any], mark: str) -> list[str]:
+    level = " (warning)" if item["severity"] == "warning" and item["status"] == "fail" else ""
+    return [f"  {mark:<5} {_where(item)}{level}", f"        {item['reason']}"]
+
+
+def verify_report(result: dict[str, Any]) -> str:
+    out = [f"RepoMoor: instruction contracts in {result['name']}", ""]
+    if result["status"] == "none":
+        out += [result["message"], "Nothing was verified."]
+    else:
+        for item in result["results"]:
+            out += _contract_lines(item, MARK[item["status"]])
+        counts = result["counts"]
+        out += ["", f"{counts['pass']} passed, {counts['fail']} failed, {counts['unknown']} unknown." + (f" {result['skipped']} not checked because of --agents." if result["skipped"] else "")]
+        out.append({"pass": "Result: every contract that was checked holds.", "fail": "Result: verification failed.",
+                    "incomplete": "Result: verification is incomplete. Unknown is not a pass."}[result["status"]])
+        out.append(BASIS)
+    return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
+
+
+TITLES = {"regression": "BROKE", "worsened": "WORSE", "failing-unverified-before": "FAIL", "new-failing": "FAIL", "existing-failure": "still",
+          "resolved": "FIXED", "incomplete": "?", "new-passing": "PASS"}
+
+
+def _contract_changes(contracts: dict[str, Any]) -> list[str]:
+    counts = contracts["counts"]
+    failing = sum(counts[k] for k in ("regression", "worsened", "failing-unverified-before", "new-failing"))
+    out = ["Contracts", "", f"  Stable: {counts['stable'] + counts['new-passing']}   Broken: {failing}   Fixed: {counts['resolved']}   "
+           f"Already failing: {counts['existing-failure']}   Unknown: {counts['incomplete']}"]
+    if any(row["change"] not in ("stable", "new-passing") for row in contracts["results"]) or contracts["problems"]:
+        out.append("")
+    for row in contracts["results"]:
+        if row["change"] in ("stable", "new-passing"):
+            continue
+        item = row["result"]
+        out += _contract_lines(item, TITLES[row["change"]])
+        was, now = (x.get("estimated_tokens") for x in (row["was"], item["actual"]))
+        if was is not None and now is not None and was != now:
+            out.append(f"        Before: about {was:,}. After: about {now:,}. Budget: {item['expected']['maximum_estimated_tokens']:,} estimated tokens.")
+    side = {"before": "Before this change, the contract file was not usable, so it could not be enforced", "after": "The contract file in this change is not usable"}
+    out += [f"  {'FAIL' if p['side'] == 'after' else '?':<5} {side[p['side']]}: {p['message']}" for p in contracts["problems"]]
+    if contracts["policy_changes"]:
+        out += ["", "  This change also edits the contracts. The versions from before the change were enforced:"]
+        for item in contracts["policy_changes"]:
+            fields = f" ({', '.join(item['fields'])})" if item["fields"] else ""
+            out.append(f"    {item['contract_id']}: {item['change']}{fields}" + ("  asks for less than before" if item["weaker"] and item["change"] != "removed" else ""))
+    return out + ["", "  " + BASIS, ""]
+
+
+def contract_findings(items: list[dict[str, Any]], files: set[str], contract_file: str) -> list[dict[str, Any]]:
+    """Failed or unknown contract results in the shape annotations need."""
+    out = []
+    for item in items:
+        if item["status"] != "pass":
+            place = next((p for p in reversed(item["affected_paths"]) if p in files), contract_file)
+            out.append({"level": item["severity"] if item["status"] == "fail" else "warning", "code": "contract " + item["contract_id"], "path": place, "line": 0,
+                        "message": item["reason"] + ("" if item["status"] == "fail" else " Not verified."), "fix": ""})
+    return out
 
 
 def ci_report(text: str, annotations: str, token: str) -> str:

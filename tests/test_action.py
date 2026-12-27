@@ -134,6 +134,28 @@ class ActionTests(unittest.TestCase):
         self.assertEqual((result.returncode, self.mode), (0, "mode=comparison"), result.stdout + result.stderr)
         self.assertIn("+ AGENTS.md", result.stdout)
 
+    def test_contracts_are_checked_in_the_same_run(self):
+        contract = '{"schema_version": 1, "contracts": [{"id": "shared", "kind": "instruction_loaded", "agents": ["claude"], "path": "AGENTS.md", "required_state": "always"}]}'
+        self.commit("contracts", {".repomoor/contracts.json": contract})
+        self.base = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "--detach")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "feature")
+        self.git("branch", "-f", "pull", "HEAD")
+        self.git("switch", "-q", "main")
+        work = self.checkout()
+        result = self.act(work)
+        self.assertEqual((result.returncode, self.mode, len(self.runs)), (1, "mode=comparison", 1), result.stdout + result.stderr)
+        self.assertIn("BROKE shared  claude", self.summary)
+        self.assertIn("title=RepoMoor contract shared::", result.stdout)
+        self.log.unlink()
+        result = self.act(work, BASE_SHA="", HEAD_SHA="")
+        self.assertEqual((result.returncode, len(self.runs)), (1, 1))
+        self.assertIn("FAIL  shared  claude", self.summary)
+        (work / ".repomoor/contracts.json").write_text("{", encoding="utf-8")
+        result = self.act(work, BASE_SHA="", HEAD_SHA="")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("contract file is not usable", self.summary)
+
     def test_bad_inputs_fail_before_anything_runs(self):
         work = self.checkout()
         (work / "out").symlink_to(self.top)

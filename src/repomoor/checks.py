@@ -12,7 +12,7 @@ from typing import Any
 
 from .fs import read_bounded
 from .inventory import is_ignored
-from .loading import (CLAUDE_FILES, KNOWN_NAMES, NAMES, RULE_FOLDERS, VIEWS, Files, View, chain, codex_settings, expand, fenced_lines, frontmatter,
+from .loading import (CLAUDE_FILES, KNOWN_NAMES, NAMES, RULE_FOLDERS, VIEWS, Files, View, build_view, chain, codex_settings, expand, fenced_lines, frontmatter,
                       imports_of, instruction_files, join, split_code)
 from .parsing import parse_json
 from .scanner import SKIP_DIRS
@@ -394,8 +394,9 @@ def _closest(name: str, options: set[str]) -> str:
     return f"Did you mean {best[0]}?" if best else "Update or remove the command"
 
 
-def check(root: Path, inventory: dict[str, Any], start: str, agents: list[str], chosen: bool) -> dict[str, Any]:
-    files = Files(root, inventory)
+def check(root: Path, inventory: dict[str, Any], start: str, agents: list[str], chosen: bool, files: Files | None = None) -> dict[str, Any]:
+    """Pass `files` to share the instruction files already read, for example with the contracts."""
+    files = files or Files(root, inventory)
     views = [VIEWS[a](files, start) for a in agents]
     everything = instruction_files(files)
     imported = [p for rel in everything if posixpath.basename(rel) in KNOWN_IMPORTERS for p in expand(files, rel)[1:] if p.endswith((".md", ".mdc", ".txt"))]
@@ -404,6 +405,6 @@ def check(root: Path, inventory: dict[str, Any], start: str, agents: list[str], 
         if item["agent"]:
             item["scope"] = start or "."  # where the agent was started decides what it reads
     findings.sort(key=lambda f: (LEVELS.index(f["level"]), f["path"], f["line"], f["code"]))
-    return {"instruction_files": everything, "agents": [v.as_dict() for v in views], "findings": findings,
+    return {"instruction_files": everything, "agents": [build_view(a, files, start) for a in agents], "findings": findings,
             "counts": {level: sum(f["level"] == level for f in findings) for level in LEVELS},
             "scan_truncated": inventory["truncated"], "completeness": completeness(files, inventory)}

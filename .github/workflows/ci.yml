@@ -41,5 +41,9 @@ jobs:
         run: python repomoor.py --catalog --json
       - name: Run the bundled GitHub Action on this repository
         uses: ./
+      - name: Verify this repository's own contracts and the example
+        run: |
+          python repomoor.py verify . --strict
+          python examples/context_regression.py
       - name: Check CLI help
         run: python repomoor.py --help
