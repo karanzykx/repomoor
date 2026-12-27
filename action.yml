@@ -46,7 +46,9 @@ runs:
             command=(compare)
             folders=("$before/$INPUT_PATH" "$INPUT_PATH")
           else
-            echo "::notice::RepoMoor could not get the base version, so it checked everything instead."
+            # Old problems cannot be told from new ones here, so report them without failing the job.
+            echo "::notice::RepoMoor could not get the base version. It checked everything and will not fail the job."
+            INPUT_STRICT=false
           fi
         fi
         # Report first, then annotations; only the last run decides the result.

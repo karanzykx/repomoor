@@ -4,10 +4,14 @@ from __future__ import annotations
 import re
 from typing import Any
 
+SIZED = {"over-codex-limit", "long-always-loaded"}
+
 
 def _key(item: dict[str, Any]) -> tuple[str, str, str, str]:
-    """Identity of a finding across versions. Line numbers and sizes move without anything being new."""
-    return item["code"], item["path"], item["agent"], re.sub(r"\d[\d,]*", "#", item["message"])
+    """Identity of a finding across versions. Line numbers may move, and so may the sizes in SIZED
+    messages. Digits elsewhere are part of a name: src/v1/api.ts and src/v2/api.ts are two problems."""
+    message = re.sub(r"\d[\d,]*", "#", item["message"]) if item["code"] in SIZED else item["message"]
+    return item["code"], item["path"], item["agent"], message
 
 
 def compare(before: dict[str, Any], after: dict[str, Any], still_there: set[str]) -> dict[str, Any]:
