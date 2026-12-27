@@ -132,16 +132,24 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
             if private:
                 message += " It is a personal file, so this affects only people who have one."
             found.append(finding("warning", "agents-md-hidden", blocker, message, f"Add the line {line} to {blocker}", agent="claude", subject=shared_file))
+        named, told = _pointers(files, ids["claude"])
         hidden: dict[str, list[str]] = {}
         for item in ids["claude"].unread:
             rel = item["path"]
-            if posixpath.basename(rel) == "AGENTS.md" and item["cause"] and below(rel, start, folders) and not is_docs_like(rel) and files.text(rel).strip():
+            if posixpath.basename(rel) == "AGENTS.md" and item["cause"] and below(rel, start, folders) and not is_docs_like(rel) and files.text(rel).strip() \
+                    and join(posixpath.dirname(rel), "SKILL.md") not in files.present:
                 hidden.setdefault(item["cause"], []).append(rel)
         for cause, paths in sorted(hidden.items()):
-            listed = ", ".join(paths[:3]) + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
-            found.append(finding("warning", "nested-agents-md-hidden", cause,
-                                 f"Claude Code does not load {len(paths)} AGENTS.md file(s) in subfolders, because {cause} exists: {listed}.",
-                                 "Add a CLAUDE.md with the line @AGENTS.md next to each of them", agent="claude", measure=(len(paths), 0, "files")))
+            alone = [] if told else [p for p in paths if p not in named]
+            shown = alone or paths
+            listed = ", ".join(shown[:3]) + (f" and {len(shown) - 3} more" if len(shown) > 3 else "")
+            message = f"Claude Code does not load {len(shown)} AGENTS.md file(s) in subfolders by itself, because {cause} exists: {listed}."
+            if not alone:
+                message += " The instructions it does load tell agents to read them, so Claude sees them only if it opens them."
+            elif len(paths) > len(alone):
+                message += f" {len(paths) - len(alone)} more are named in the instructions it does load, so it may open those."
+            found.append(finding("warning" if alone else "note", "nested-agents-md-hidden", cause, message,
+                                 "Add a CLAUDE.md with the line @AGENTS.md next to each of them", agent="claude", measure=(len(alone), 0, "files") if alone else None))
     if "codex" in ids:
         view = ids["codex"]
         for folder in folders:
@@ -185,9 +193,37 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
     return found
 
 
+READ = re.compile(r"\b(?:read|use|follow|check|consult|locate|see|open|attach|load)\b", re.I)
+WHICHEVER = re.compile(r"\b(?:closest|nearest|most[- ]specific|nested|its|their|own|area|right|relevant|each|every|any|package|folder|directory|subfolder|subdirectory)\b", re.I)
+
+
+def _pointers(files: Files, view: View) -> tuple[set[str], bool]:
+    """(AGENTS.md files that the loaded instructions name by path, whether they tell agents in general to read the
+    one for the folder they work in). Written pointers do not load a file, but an agent may well follow them."""
+    named: set[str] = set()
+    told = False
+    for item in view.loads:
+        lines = files.text(item["path"]).splitlines()
+        base = posixpath.dirname(files.real(item["path"]))
+        for number, line in enumerate(lines):
+            if "AGENTS.md" not in line or len(line) > MAX_LINE or line.startswith("#"):
+                continue
+            for match in re.finditer(r"[\w.@/-]{1,300}/AGENTS\.md", line):
+                for home in (base, ""):
+                    named.add(posixpath.normpath(join(home, match.group(0).lstrip("@"))))
+            sentence = " ".join(x for x in lines[max(0, number - 1):number + 2] if len(x) <= MAX_LINE)
+            told = told or bool(READ.search(sentence) and WHICHEVER.search(sentence) and _general(line))
+    return named, told
+
+
+def _general(line: str) -> bool:
+    """The line speaks of an AGENTS.md without saying which: no path before the name, and not the root file."""
+    return bool(re.search(r"(?<![\w/])AGENTS\.md", line)) and not re.search(r"\b(?:root|this file|shared)\b", line, re.I)
+
+
 def is_docs_like(rel: str) -> bool:
     """docs/agents.md is usually a page about agents, not an instruction file."""
-    return any(part.startswith(".") or part.lower() in ("docs", "doc", "content", "site", "website", "www", "pages", "references", "reference", "skills", "templates", "_templates")
+    return any(part.startswith(".") or part.lower() in ("docs", "doc", "content", "site", "website", "www", "pages", "references", "reference", "templates", "_templates")
                for part in rel.split("/")[:-1])
 
 

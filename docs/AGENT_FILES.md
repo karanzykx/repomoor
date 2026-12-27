@@ -21,8 +21,8 @@ Rules last checked against each vendor's documentation on **2026-12-27**. To see
 ## Why is Claude Code ignoring my AGENTS.md?
 
 Usually because a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working folder or above it. By
-default Claude Code then reads those files and skips `AGENTS.md`, including the ones in subfolders. A sentence such as
-"see AGENTS.md" does not load the file. Fix it with an import:
+default Claude Code then loads those files and not `AGENTS.md`, including the ones in subfolders. A sentence such as
+"see AGENTS.md" does not load the file. Claude sees it only if it decides to open it. Fix it with an import:
 
 ```md
 @AGENTS.md
@@ -39,6 +39,7 @@ hide the team's `AGENTS.md` on that person's machine only.
 
 1. Keep the shared instructions in `AGENTS.md`.
 2. If you need a `CLAUDE.md`, make its first line `@AGENTS.md`. If you do not, leave it out.
+   With a `CLAUDE.md` in the root, every subfolder that has its own `AGENTS.md` needs a `CLAUDE.md` with that line too.
 3. If your team uses Gemini CLI, add `.gemini/settings.json`:
 
    ```json
@@ -92,7 +93,7 @@ instructions that at least one agent loads at the start. Of those 56:
 - 53 gave Gemini CLI nothing at the start.
 - 9 gave Codex nothing at the start, and 9 gave Cursor nothing.
 - 2 had an `AGENTS.md` over Codex's 32 KiB default: `vercel/next.js` (33,882 bytes) and `modelcontextprotocol/servers` (58,434 bytes).
-- 8 had a root `CLAUDE.md` and `AGENTS.md` files in subfolders without a `CLAUDE.md` next to them. By the documented rules, Claude Code skips those folder instructions.
+- 8 had a root `CLAUDE.md` and `AGENTS.md` files in subfolders without a `CLAUDE.md` next to them. By the documented rules, Claude Code does not load those by itself. In 4 of the 8, the root instructions tell agents to read the folder files, so an agent may open them.
 - The median for Claude Code was about 2,400 tokens per session (estimated as characters / 4).
 
 This is a hand-picked sample, not a survey, and the repositories may have changed since. Not every project means to support every agent.
@@ -102,7 +103,7 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 | Code | Level | Meaning |
 |---|---|---|
 | `agents-md-hidden` | warning | A CLAUDE.md file makes Claude Code skip AGENTS.md |
-| `nested-agents-md-hidden` | warning | A CLAUDE.md file makes Claude Code skip AGENTS.md files in subfolders |
+| `nested-agents-md-hidden` | warning or note | Because of a CLAUDE.md file, Claude Code does not load AGENTS.md files in subfolders by itself. A note if the instructions it does load tell agents to read all of them |
 | `duplicate-instructions` | warning | AGENTS.md and CLAUDE.md hold separate copies of the same text |
 | `override-hides-agents-md` | warning | AGENTS.override.md makes Codex skip AGENTS.md in that folder |
 | `instructions-lost` | warning | Only in comparisons: an agent stopped loading a file that still exists |

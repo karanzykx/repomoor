@@ -2,6 +2,11 @@
 
 All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and output can change between minor versions.
 
+## [Unreleased]
+
+- The warning about folder instructions that Claude Code does not load now takes written pointers into account. If the instructions that do load tell agents to read those files, it is a note. If they name only some, the warning counts the rest.
+- A folder that happens to be called `skills` is no longer left out of that warning.
+
 ## [0.3.0] - 2026-12-28
 
 - **New: instruction contracts.** Declare in `.repomoor/contracts.json` which files each agent must receive, which files must exist and how much text may load at the start. `repomoor verify` checks them, with distinct exit statuses for failed, incomplete and nothing to verify. `compare` and the GitHub Action enforce the contracts from before a change, so a pull request cannot pass by editing the contract it breaks. See `docs/CONTRACTS.md`.

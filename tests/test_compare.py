@@ -190,6 +190,11 @@ class LoadingTests(Snapshots):
         for_claude = [f for f in r["new"] if f["agent"] == "claude"]
         self.assertEqual(sorted(self.codes(for_claude)), [("agents-md-hidden", "AGENTS.md"), ("instructions-lost", "docs/security.md")])
 
+    def test_a_written_pointer_does_not_excuse_losing_the_automatic_load(self):
+        files = {"AGENTS.md": "Read the closest `AGENTS.md`.\n", "db/AGENTS.md": "d\n"}
+        r = self.compare(files, {**files, "CLAUDE.md": "@AGENTS.md\n"})
+        self.assertEqual(self.codes(r["new"]), [("instructions-lost", "db/AGENTS.md")])
+
     def test_one_cause_is_reported_once(self):
         nested = {f"p{i}/AGENTS.md": "x\n" for i in range(30)}
         r = self.compare(nested, {**nested, "CLAUDE.md": "c\n"})
