@@ -113,6 +113,8 @@ def _transition(item: dict[str, Any]) -> str:
     after = {"always": ("+", "now loaded every session"), "conditional": ("~", "now loaded only when relevant"), "not_loaded": ("x", "no longer loaded" + why),
              "absent": ("-", "deleted"), "unknown": ("?", "not known whether it still loads")}
     mark, text = after[item["after"]]
+    if item["after"] == "conditional" and item["before"] != "always":
+        text = "now loaded when relevant"
     if item["before"] in ("absent", "unknown") and item["after"] == "not_loaded":
         text = "not loaded" + why
     return f"  {mark} {item['path']}  {text}"

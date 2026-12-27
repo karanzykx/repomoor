@@ -57,7 +57,7 @@ class IdentityTests(Snapshots):
 
     def test_each_identity_field_separates_findings(self):
         one = self.finding()
-        for change in ({"subject": "b.ts"}, {"path": "CLAUDE.md"}, {"agent": "codex"}, {"code": "broken-import"}):
+        for change in ({"subject": "b.ts"}, {"path": "docs/CLAUDE.md"}, {"agent": "codex"}, {"code": "broken-import"}):
             with self.subTest(change=change):
                 r = self.compare(self.with_findings(one), self.with_findings(self.finding(**change)))
                 self.assertEqual((len(r["new"]), len(r["fixed"])), (1, 1))
@@ -80,6 +80,18 @@ class IdentityTests(Snapshots):
         text = "".join(f"Edit `src/n{i}.ts`.\n" for i in range(60))
         r = self.compare({"AGENTS.md": text, "src/k": ""}, {"AGENTS.md": text, "src/k": "", "src/n0.ts": ""})
         self.assertEqual((r["new"], len(r["fixed"]), r["existing"]), ([], 1, 59 + 1))  # 59 paths and the note about Gemini
+
+    def test_a_problem_that_moves_with_a_renamed_file_is_not_new(self):
+        """trigger.dev d6a4257 renamed CLAUDE.md to AGENTS.md; an outdated path in it came along."""
+        text = "Locks are in `src/locking.ts`.\n" + "x\n" * 250
+        r = self.compare({"eng/CLAUDE.md": text, "eng/src/k": ""}, {"eng/AGENTS.md": text, "eng/src/k": ""})
+        self.assertEqual((self.codes(r["new"]), r["fixed"], r["status"]), ([], [], "clean"))
+        for after in ({"eng/CLAUDE.md": "ok\n", "eng/AGENTS.md": text}, {"eng/CLAUDE.md": "ok\n", "web/AGENTS.md": text.replace("src/", "eng/src/")}):
+            r = self.compare({"eng/CLAUDE.md": text, "eng/src/k": "", "web/k": ""}, {**after, "eng/src/k": "", "web/k": ""})
+            self.assertEqual([f for f in self.codes(r["new"]) if f[0] == "missing-path"], [] if "eng/AGENTS.md" in after else [("missing-path", "eng/src/locking.ts")])
+        both = {"eng/CLAUDE.md": text, "eng/AGENTS.md": "a\n", "eng/src/k": ""}
+        r = self.compare(both, {**both, "eng/CLAUDE.md": "ok\n", "eng/AGENTS.md": text})
+        self.assertIn(("missing-path", "src/locking.ts"), self.codes(r["new"]))  # both files existed all along
 
     def test_every_public_field_is_still_there(self):
         result, _ = self.snapshot({"AGENTS.md": "a\n", "CLAUDE.md": "b\n"})
