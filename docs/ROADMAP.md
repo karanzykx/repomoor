@@ -14,11 +14,11 @@ the team's rules. Unchecked items are not built. Order can change with feedback.
 - [x] `instruction_loaded`, `file_exists` and `max_startup_tokens` in a strictly validated JSON file.
 - [x] The contracts from before a change are enforced on it.
 
-## 3. Scope coverage
+## 3. Scope coverage (0.3)
 
-- [ ] One table of folders, agents and declared contracts.
-- [ ] Which folders and contracts a changed instruction file touches.
-- [ ] Rule patterns (`paths`, `globs`, `applyTo`) that no longer match any file, only where the vendor documents the matching.
+- [x] One table of folders, agents and declared contracts (`repomoor coverage`).
+- [x] Which agents, folders and contracts a changed instruction file touches.
+- [x] Rule patterns (`paths`, `globs`, `applyTo`) that no longer match any file, only where the vendor documents the matching.
 
 ## 4. Runtime evidence
 

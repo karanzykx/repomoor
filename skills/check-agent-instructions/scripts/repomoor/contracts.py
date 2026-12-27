@@ -32,6 +32,7 @@ REQUIRED = {"always": ("always",), "conditional": ("always", "conditional")}
 REASONS = {
     "loaded": "The file loads as required.",
     "only-when-relevant": "The file loads, but not every session as required.",
+    "matches-no-file": "The file loads only for files that match its patterns, and none does.",
     "not-loaded": "The file exists, but this agent does not load it.",
     "cut-off": "The file starts to load, but its end falls beyond the agent's size limit.",
     "file-missing": "The file does not exist.",
@@ -151,7 +152,6 @@ def evaluate(contracts: list[dict[str, Any]], files: Files, inventory: dict[str,
     for rel in instruction_files(files):
         files.text(rel)  # so that unreadable files are known before anything is judged
     known = {"completeness": completeness(files, inventory)}
-    views: dict[tuple[str, str], dict[str, Any]] = {}
     out = []
     for item in contracts:
         if item["kind"] == "file_exists":
@@ -169,9 +169,7 @@ def evaluate(contracts: list[dict[str, Any]], files: Files, inventory: dict[str,
             if start in inventory["skipped"] or any(start.startswith(s + "/") for s in inventory["skipped"]):
                 out.append(_result(item, agent, "unknown", "not-settled", f"{start}/ is in a folder that is not scanned.", {}, [start]))
                 continue
-            if (start, agent) not in views:
-                views[start, agent] = build_view(agent, files, start)
-            view = views[start, agent]
+            view = build_view(agent, files, start)
             out.append((_loaded if item["kind"] == "instruction_loaded" else _budget)(item, agent, view, known, files))
     return out
 
@@ -207,13 +205,15 @@ def _loaded(item: dict[str, Any], agent: str, view: dict[str, Any], known: dict[
     entry = next((x for x in view["always"] if path in (x["path"], x["resolves_to"])), None)
     if entry and entry["cut_off"]:
         return _result(item, agent, "fail", "cut-off", f"{name} stops reading {path} at its size limit, so the end is lost.", {**actual, "cut_off": True}, [path])
+    rule = next((x for x in view["when_relevant"] if path in (x["path"], x["resolves_to"])), None)
+    if state == "conditional" and rule["matches_files"] is False:
+        return _result(item, agent, "fail", "matches-no-file", f"{name} loads {path} only {rule['when']}, and no file matches.", {**actual, "matches_files": False}, [path])
     if state in REQUIRED[item["required_state"]]:
         how = "every session" if state == "always" else "when it is relevant"
         via = f", {entry['via']}" if entry and entry["via"] else ""
         return _result(item, agent, "pass", "loaded", f"{name} loads {path} {how}{via}.", actual, [path])
     if state == "conditional":
-        when = next(x["when"] for x in view["when_relevant"] if x["path"] == path)
-        return _result(item, agent, "fail", "only-when-relevant", f"{name} loads {path} only {when}.", actual, [path])
+        return _result(item, agent, "fail", "only-when-relevant", f"{name} loads {path} only {rule['when']}.", actual, [path])
     if state == "absent":
         return _result(item, agent, "fail", "file-missing", f"{path} does not exist.", actual, [path])
     why = detail["why"] if detail else "nothing brings it in"

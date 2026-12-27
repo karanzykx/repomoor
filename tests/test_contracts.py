@@ -122,6 +122,8 @@ class EvaluationTests(ContractCase):
     def test_instruction_states(self):
         rule = {**LOADED, "path": ".claude/rules/r.md"}
         scoped = "---\npaths: src/**\n---\nr\n"
+        self.assertEqual(self.outcome({".claude/rules/r.md": scoped}, {**rule, "required_state": "conditional"}), [("fail", "matches-no-file")])
+        self.write({"src/a.ts": ""})
         self.assertEqual(self.outcome({"AGENTS.md": "a\n"}, LOADED), [("pass", "loaded")])
         self.assertEqual(self.outcome({".claude/rules/r.md": scoped}, rule), [("fail", "only-when-relevant")])
         self.assertEqual(self.outcome({}, {**rule, "required_state": "conditional"}), [("pass", "loaded")])

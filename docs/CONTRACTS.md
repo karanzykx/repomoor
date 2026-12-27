@@ -73,6 +73,7 @@ it, for example because the project is larger than the scan limits or a link lea
 | `loaded` | The file loads as required |
 | `only-when-relevant` | It loads, but not every session as required |
 | `not-loaded` | It exists, but this agent does not load it |
+| `matches-no-file` | It loads only for files that match its patterns, and none does |
 | `cut-off` | It starts to load, but its end falls beyond the agent's size limit |
 | `file-missing`, `file-present` | Whether the file exists |
 | `scope-missing` | The folder in `scope` does not exist |
@@ -108,6 +109,14 @@ This has one consequence: to relax a contract and rely on that in code, change t
 | `incomplete` | Could not be verified now | yes, with status 3 |
 
 If the contract file from before the change is not usable, there is nothing to enforce, and the result is incomplete.
+
+The report also lists every instruction file the change touches, with the agents and folders that load it. That follows from the
+loading rules. It does not judge what the new wording means for a task.
+
+## Folder by folder
+
+`repomoor coverage` shows what each agent loads at the start in the project root, in every folder a contract names, and in every folder
+with instructions of its own (at most 60, or more if contracts name more). It does not give a score.
 
 ## Try it
 

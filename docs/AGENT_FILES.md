@@ -92,6 +92,7 @@ instructions that at least one agent loads at the start. Of those 56:
 - 53 gave Gemini CLI nothing at the start.
 - 9 gave Codex nothing at the start, and 9 gave Cursor nothing.
 - 2 had an `AGENTS.md` over Codex's 32 KiB default: `vercel/next.js` (33,882 bytes) and `modelcontextprotocol/servers` (58,434 bytes).
+- 8 had a root `CLAUDE.md` and `AGENTS.md` files in subfolders without a `CLAUDE.md` next to them. By the documented rules, Claude Code skips those folder instructions.
 - The median for Claude Code was about 2,400 tokens per session (estimated as characters / 4).
 
 This is a hand-picked sample, not a survey, and the repositories may have changed since. Not every project means to support every agent.
@@ -101,9 +102,11 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 | Code | Level | Meaning |
 |---|---|---|
 | `agents-md-hidden` | warning | A CLAUDE.md file makes Claude Code skip AGENTS.md |
+| `nested-agents-md-hidden` | warning | A CLAUDE.md file makes Claude Code skip AGENTS.md files in subfolders |
 | `duplicate-instructions` | warning | AGENTS.md and CLAUDE.md hold separate copies of the same text |
 | `override-hides-agents-md` | warning | AGENTS.override.md makes Codex skip AGENTS.md in that folder |
 | `instructions-lost` | warning | Only in comparisons: an agent stopped loading a file that still exists |
+| `rule-matches-nothing` | warning | A rule loads only for certain files, and none of its patterns matches a file |
 | `rule-never-loads` | warning | A rule file's name or header keeps it from loading |
 | `name-case` | warning | Wrong upper or lower case, which matters on Linux |
 | `over-codex-limit` | error | The instructions exceed Codex's size limit |

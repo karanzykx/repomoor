@@ -538,7 +538,10 @@
       "uncertain": [],
       "when_relevant": [
        {
+        "dead_patterns": [],
+        "matches_files": null,
         "path": "apps/web/AGENTS.md",
+        "resolves_to": "apps/web/AGENTS.md",
         "when": "when working in apps/web/"
        }
       ]
@@ -575,7 +578,10 @@
       "uncertain": [],
       "when_relevant": [
        {
+        "dead_patterns": [],
+        "matches_files": null,
         "path": "apps/web/AGENTS.md",
+        "resolves_to": "apps/web/AGENTS.md",
         "when": "when working in apps/web/"
        }
       ]
@@ -593,7 +599,10 @@
       "uncertain": [],
       "when_relevant": [
        {
+        "dead_patterns": [],
+        "matches_files": null,
         "path": "apps/web/AGENTS.md",
+        "resolves_to": "apps/web/AGENTS.md",
         "when": "when working in apps/web/"
        }
       ]

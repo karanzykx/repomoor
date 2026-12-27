@@ -186,18 +186,20 @@ class LoadingTests(Snapshots):
     def test_one_cause_is_reported_once(self):
         nested = {f"p{i}/AGENTS.md": "x\n" for i in range(30)}
         r = self.compare(nested, {**nested, "CLAUDE.md": "c\n"})
-        lost = [f for f in r["new"] if f["code"] == "instructions-lost" and f["agent"] == "claude"]
+        lost = [f for f in r["new"] if f["agent"] == "claude" and f["level"] != "note"]
+        self.assertEqual([f["code"] for f in lost], ["nested-agents-md-hidden"])
         self.assertIn("@AGENTS.md", lost[0]["fix"])
-        self.assertEqual(len(lost), 1)
-        self.assertIn("and 29 more", lost[0]["message"])
+        self.assertIn("and 27 more", lost[0]["message"])
+        more = self.compare({**nested, "CLAUDE.md": "c\n"}, {**nested, "CLAUDE.md": "c\n", "extra/AGENTS.md": "x\n"})
+        self.assertEqual([c["change"] for c in more["changed"]], ["worsened"])  # one more folder nobody told Claude about
 
     def test_a_hidden_root_file_does_not_cover_for_hidden_nested_ones(self):
         files = {"AGENTS.md": "a\n", "db/AGENTS.md": "d\n"}
         r = self.compare(files, {**files, "CLAUDE.md": "c\n"})
         self.assertEqual([(f["code"], f["subject"]) for f in r["new"] if f["agent"] == "claude" and f["level"] != "note"],
-                         [("agents-md-hidden", "AGENTS.md"), ("instructions-lost", "db/AGENTS.md")])
+                         [("agents-md-hidden", "AGENTS.md"), ("nested-agents-md-hidden", "")])
         half = self.compare(files, {**files, "CLAUDE.md": "@AGENTS.md\n"})
-        self.assertEqual(self.codes(half["new"]), [("instructions-lost", "db/AGENTS.md")])
+        self.assertEqual(self.codes(half["new"]), [("nested-agents-md-hidden", "")])
         fixed = self.compare(files, {**files, "CLAUDE.md": "@AGENTS.md\n", "db/CLAUDE.md": "@AGENTS.md\n"})
         self.assertEqual((fixed["status"], fixed["new"]), ("clean", []))
 

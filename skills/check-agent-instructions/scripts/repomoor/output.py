@@ -72,6 +72,8 @@ def compare_report(result: dict[str, Any]) -> str:
         out.append("")
     if quiet:
         out += ["No change for " + ", ".join(quiet) + ".", ""]
+    if result.get("reach"):
+        out += _reach(result["reach"])
     if result["contracts"]:
         out += _contract_changes(result["contracts"])
     if result["new"]:
@@ -84,7 +86,7 @@ def compare_report(result: dict[str, Any]) -> str:
                 out += _finding_lines([item["finding"]])
                 if item["before"]["measure"] and item["change"] in ("worsened", "improved"):
                     now = item["finding"]["measure"]
-                    out.append(f"        Before: {item['before']['measure']['value']:,} {now['unit']}. Now: {now['value']:,}. Limit: {now['limit']:,}.")
+                    out.append(f"        Before: {item['before']['measure']['value']:,} {now['unit']}. Now: {now['value']:,}." + (f" Limit: {now['limit']:,}." if now["limit"] else ""))
             out.append("")
     if result["fixed"]:
         out += ["Fixed", ""] + [f"  {f['path'] + '  ' if f['path'] else ''}{f['message']}  [{f['code']}]" for f in result["fixed"]] + [""]
@@ -118,6 +120,49 @@ def _transition(item: dict[str, Any]) -> str:
     if item["before"] in ("absent", "unknown") and item["after"] == "not_loaded":
         text = "not loaded" + why
     return f"  {mark} {item['path']}  {text}"
+
+
+def _reach(items: list[dict[str, Any]]) -> list[str]:
+    """Which agents load a changed file. Known from loading rules; the effect of the words is not judged."""
+    out = ["Changed instructions, and who loads them", ""]
+    for item in items[:MAX_LISTED]:
+        out.append(f"  {item['path']} ({item['change']})")
+        same: dict[tuple[str, ...], list[str]] = {}
+        for entry in item["loaded_by"]:
+            same.setdefault(tuple(entry["scopes"]), []).append(entry["agent"])
+        for folders, agents in same.items():
+            out.append(f"        {', '.join(agents)}: started in {_short(list(folders), 3)}")
+        if item["broke_contracts"]:
+            out.append(f"        Broken contracts: {', '.join(item['broke_contracts'])}")
+    return out + [f"  {len(items) - MAX_LISTED} more (--json lists them)"] * (len(items) > MAX_LISTED) + [""]
+
+
+def coverage_report(result: dict[str, Any]) -> str:
+    agents = list(dict.fromkeys(r["agent"] for r in result["rows"]))
+    cells = {(r["scope"], r["agent"]): (f"{r['estimated_tokens']:,}" if r["startup"] else "none") + ("" if r["complete"] else "?")
+             + {"pass": " PASS", "fail": " FAIL", "unknown": " ?", "no-contract": ""}[r["result"]] for r in result["rows"]}
+    first = max([len(s) for s in result["scopes"]] + [6])
+    widths = {a: max([len(a)] + [len(cells[s, a]) for s in result["scopes"]]) for a in agents}
+    out = [f"RepoMoor: what loads at the start, by folder and agent, in {result['name']}", "",
+           "  " + "FOLDER".ljust(first) + "".join("  " + a.rjust(widths[a]) for a in agents)]
+    out += ["  " + s.ljust(first) + "".join("  " + cells[s, a].rjust(widths[a]) for a in agents) for s in result["scopes"]]
+    out += ["", "Numbers are estimated tokens (characters / 4). \"none\" means no instructions from this project load at the start.",
+            "PASS and FAIL are about contracts for that folder; a folder without either has no contract."]
+    if result["scopes_left_out"]:
+        out.append(f"{result['scopes_left_out']} more folder(s) with their own instructions are not shown.")
+    unread = [(r["scope"], r["agent"], p) for r in result["rows"] for p, state in r["own_instructions"].items() if state == "not_loaded"]
+    if unread:
+        by_file: dict[str, list[str]] = {}
+        for _, agent, path in unread:
+            by_file.setdefault(path, []).append(agent)
+        out += ["", "Not read by an agent started in the file's own folder:"] + [f"  {p}: {', '.join(a)}" for p, a in list(by_file.items())[:MAX_LISTED]]
+        if len(by_file) > MAX_LISTED:
+            out.append(f"  {len(by_file) - MAX_LISTED} more (--json lists them)")
+    failed = [r for r in result["results"] if r["status"] != "pass"]
+    if failed:
+        out += ["", "Contracts", ""] + [line for r in failed for line in _contract_lines(r, MARK[r["status"]])]
+    out += ["", BASIS]
+    return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
 
 
 MARK = {"pass": "PASS", "fail": "FAIL", "unknown": "?"}

@@ -3,6 +3,7 @@
 
     repomoor [PATH]            what each AI coding agent reads here, and what is broken
     repomoor verify [PATH]     check the instruction contracts a project declares
+    repomoor coverage [PATH]   what loads in each folder that has instructions
     repomoor compare A [B]     what changed between two copies of a project
     repomoor starter [PATH]    draft a short AGENTS.md from verified commands
     repomoor advise [PATH]     the v0.1 questionnaire about extra tools
@@ -23,11 +24,12 @@ from .checks import FINDING_CODES, check, completeness
 from .compare import compare
 from .contracts import DEFAULT_PATH, ContractError, BLOCKING, compare_contracts, evaluate, load, summary
 from .constants import OUTPUT_DIR, VERSION
+from .coverage import coverage, reach
 from .doctor import check_project
 from .fs import MAX_MANIFEST_BYTES, is_local_regular_file, local_exists, read_bounded, safe_create, safe_read
 from .inventory import take_inventory
 from .loading import NAMES, VERIFIED, Files, instruction_files
-from .output import ci_report, compare_report, contract_findings, github_annotations, text_report, verify_report
+from .output import ci_report, compare_report, contract_findings, coverage_report, github_annotations, text_report, verify_report
 from .parsing import MAX_JSON_DEPTH, parse_json
 from .questions import (ANSWERS_VERSION_KEY, MAX_ANSWERS_BYTES, QUESTIONS, AnswersError,
                         answers_from_user, choose, load_answers_file)
@@ -51,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
         return advise_main(argv[1:])
     if argv[:1] == ["compare"]:
         return compare_main(argv[1:])
+    if argv[:1] == ["coverage"]:
+        return coverage_main(argv[1:])
     if argv[:1] == ["verify"]:
         return verify_main(argv[1:])
     if argv[:1] == ["starter"]:
@@ -126,7 +130,9 @@ def compare_main(argv: list[str]) -> int:
     files = [Files(root, inv) for root, inv in zip((before, after), inventories)]
     results = [check(root, inv, _start(parser, root, args.start, must_exist=root == after), agents, args.agents is not None, read)
                for root, inv, read in zip((before, after), inventories, files)]
-    result = compare(*results, *(read.present for read in files), _compared_contracts(files, inventories, agents))
+    contracts, declared = _compared_contracts(files, inventories, agents)
+    result = compare(*results, *(read.present for read in files), contracts)
+    result["reach"] = reach(*files, contracts, declared, agents)
     if args.json:
         print(json.dumps({"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, **result}, indent=2, ensure_ascii=True))
     elif args.github or args.ci:
@@ -149,7 +155,8 @@ def compare_main(argv: list[str]) -> int:
     return EXIT_FAILED if result["status"] == "regressed" else EXIT_INCOMPLETE if unsettled else 0
 
 
-def _compared_contracts(files: list[Files], inventories: tuple, agents: list[str]) -> dict | None:
+def _compared_contracts(files: list[Files], inventories: tuple, agents: list[str]) -> tuple[dict | None, list[dict]]:
+    """(comparison, every contract declared on either side)"""
     sides: list[list[dict] | None] = []
     problems: dict[str, list[str]] = {"before": [], "after": []}
     for name, read in zip(problems, files):
@@ -160,9 +167,31 @@ def _compared_contracts(files: list[Files], inventories: tuple, agents: list[str
             problems[name] = exc.problems
     baseline, candidate = sides
     if baseline is None and candidate is None and not any(problems.values()):
-        return None
+        return None, []
     before, after = (evaluate(baseline or [], read, inv, agents) for read, inv in zip(files, inventories))
-    return compare_contracts(baseline, candidate, before, after, evaluate(candidate or [], files[1], inventories[1], agents), problems)
+    return compare_contracts(baseline, candidate, before, after, evaluate(candidate or [], files[1], inventories[1], agents), problems), [*(baseline or []), *(candidate or [])]
+
+
+def coverage_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="repomoor coverage", description="Show what each agent loads at the start in every folder that has its own instructions or a contract. Read-only; no agent is run.")
+    parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
+    parser.add_argument("--agents", metavar="LIST", help="only these agents, comma separated: " + ", ".join(NAMES))
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    args = parser.parse_args(argv)
+    root, agents = _project(parser, args.root), _agents(parser, args.agents)
+    try:
+        contracts = load(root) or []
+    except ContractError as exc:
+        return _unusable(exc)
+    inventory = take_inventory(root)
+    files = Files(root, inventory)
+    results = evaluate(contracts, files, inventory, agents)
+    known = {"completeness": completeness(files, inventory)}
+    result = {"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, "name": root.name or str(root),
+              **coverage(files, known, contracts, results, agents), "results": results, **known}
+    print(json.dumps(result, indent=2, ensure_ascii=True) if args.json else coverage_report(result))
+    return 0
 
 
 def verify_main(argv: list[str]) -> int:
@@ -210,7 +239,7 @@ def check_main(argv: list[str]) -> int:
         prog="repomoor", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Show which instruction files each AI coding agent reads in a project, and find the ones that\n"
                     "are ignored, broken or out of date. Read-only, offline, no installs.",
-        epilog="other commands:\n  repomoor verify [PATH]    check the contracts in .repomoor/contracts.json\n  repomoor compare BEFORE [AFTER]  what a change does to agent instructions\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
+        epilog="other commands:\n  repomoor verify [PATH]    check the contracts in .repomoor/contracts.json\n  repomoor coverage [PATH]  what loads in each folder, for monorepos\n  repomoor compare BEFORE [AFTER]  what a change does to agent instructions\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
                "  repomoor advise [PATH]    questionnaire about optional extra tools (see advise --help)\n\n"
                f"Loading rules were last checked against the vendors' documentation on {VERIFIED}.")
     parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")

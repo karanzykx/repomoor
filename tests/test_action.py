@@ -79,7 +79,8 @@ class ActionTests(unittest.TestCase):
     def test_pull_request_merge_checkout(self):
         result = self.act(self.checkout())
         self.assertEqual((result.returncode, self.mode, len(self.runs)), (1, "mode=comparison", 1), result.stdout + result.stderr)
-        self.assertEqual(result.stdout.count("::warning file=CLAUDE.md"), 1)
+        for code in ("agents-md-hidden", "nested-agents-md-hidden"):  # the root file, and the one in svc/
+            self.assertEqual(result.stdout.count(f"::warning file=CLAUDE.md,title=RepoMoor {code}::"), 1)
         for text in (result.stdout, self.summary):
             self.assertIn("Claude Code does not load AGENTS.md, because CLAUDE.md exists.", text)
             self.assertNotIn("gone.ts", text)  # old problems, and those main gained meanwhile
