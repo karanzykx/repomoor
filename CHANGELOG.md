@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and output can change between minor versions.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-28
 
 - **New: instruction contracts.** Declare in `.repomoor/contracts.json` which files each agent must receive, which files must exist and how much text may load at the start. `repomoor verify` checks them, with distinct exit statuses for failed, incomplete and nothing to verify. `compare` and the GitHub Action enforce the contracts from before a change, so a pull request cannot pass by editing the contract it breaks. See `docs/CONTRACTS.md`.
 - **New: `repomoor coverage`** shows, folder by folder, what each agent loads at the start and which contracts hold there.
