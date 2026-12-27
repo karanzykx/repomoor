@@ -2,6 +2,10 @@
 
 All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and output can change between minor versions.
 
+## [Unreleased]
+
+- **Fixed:** a very large or deliberately hostile instruction file could make the check take minutes. It now stays fast.
+
 ## [0.2.0] - 2026-12-27
 
 RepoMoor now answers one question first: what does each AI coding agent actually read in this repository, and is it still true?

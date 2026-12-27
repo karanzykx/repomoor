@@ -46,11 +46,12 @@ RUNTIME_DIRS = {"screenshots", "logs", "log", "tmp", "temp", "reports", "results
 PLACEHOLDER = re.compile(r"(?:^|[/._-])(?:foo|bar|baz|qux|xxx+|your|my|some|example|sample|path|name)(?=$|[/._-])", re.I)
 PATH = re.compile(r"^(?:\./)?[\w.@+-][\w.@+()\[\]-]*(?:/[\w.@+()\[\]-]+)*/?$")
 # Bounded repeats: instruction files are untrusted, and open-ended ones turn quadratic on hostile text.
-LINK = re.compile(r"\]\(<?([^)\s>#]{1,300})(?:#[^)\s>]{0,300})?>?\)")
+LINK = re.compile(r"\]\(<?([^()<>\s#]{1,300})(?:#[^()<>\s]{0,300})?>?\)")
 RUN = re.compile(r"\b(npm|pnpm|yarn|bun) run ([A-Za-z0-9][\w:.-]*)(?![\w:.*<{/$-])")
 MAKE = re.compile(r"(?:^|&&|;|\$ )[ \t]*make ([A-Za-z][\w.-]*)(?![\w=*<{/$.-])")
 PM_USE = re.compile(r"(?:^|&&|;|\$ )[ \t]*(npm|pnpm|yarn|bun) (?:install|i|ci)[ \t]*(?=$|&&|;|#)")
 MAX_FINDINGS_PER_FILE = 25
+MAX_LINE = 4000  # no real instruction line is longer; every check on a line is at least linear in its length
 
 
 def finding(level: str, code: str, path: str, message: str, fix: str = "", line: int = 0, agent: str = "") -> dict[str, Any]:
@@ -204,6 +205,8 @@ class Paths:
         self.root, self.inventory = root, inventory
         self.dirs: set[str] = inventory["dirs"]
         self.files = set(inventory["files"]) | set(inventory["linked"])
+        self._tails: set[str] = set()
+        self._by_name: dict[str, list[str]] = {}
 
     def exists(self, rel: str) -> bool:
         rel = rel.rstrip("/")
@@ -216,14 +219,21 @@ class Paths:
 
     def anywhere(self, rel: str) -> bool:
         """The path fits somewhere in the tree, e.g. components/Button.tsx under apps/web/src/."""
-        tail = "/" + rel.strip("/")
-        return any(("/" + p).endswith(tail) or ("/" + p).startswith(tail + "/") or tail + "/" in "/" + p
-                   or ("/" + p).rpartition(".")[0].endswith(tail) for pool in (self.files, self.dirs) for p in pool)
+        if not self._tails:
+            for path in self.files | self.dirs:
+                for known in (path, path.rpartition(".")[0]):  # the extension is often left out
+                    while known and known not in self._tails:
+                        self._tails.add(known)
+                        known = known.partition("/")[2]
+        return rel.strip("/") in self._tails
 
     def moved(self, rel: str, near: str) -> str:
         """A hint when exactly one file of that name exists, looking next to the instructions first."""
         name = posixpath.basename(rel)
-        same = [p for p in self.files if posixpath.basename(p) == name]
+        if not self._by_name:
+            for path in sorted(self.files):
+                self._by_name.setdefault(posixpath.basename(path), []).append(path)
+        same = self._by_name.get(name, [])
         close = [p for p in same if near and p.startswith(near + "/")]
         best = close if len(close) == 1 else same
         return f"It may have moved to {best[0]}" if len(best) == 1 else ""
@@ -235,7 +245,7 @@ def path_claims(text: str) -> list[tuple[int, str, bool]]:
     claims = []
     fenced = fenced_lines(text)
     for number, line in enumerate(lines, 1):
-        if number in fenced:
+        if number in fenced or len(line) > MAX_LINE:
             continue
         links = [m.group(1) for m in LINK.finditer(re.sub(r"`[^`\n]+`", "", line))]
         spans = [m.group(1).strip() for m in re.finditer(r"`([^`\n]+)`", line)]
@@ -256,7 +266,7 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
     scripts, deps, packages = scripts_of(files)
     goals = make_targets(files)
     managers = package_managers(files)
-    all_code = {rel: split_code(files.text(rel))[1] for rel in targets}
+    all_code = {rel: [(n, code) for n, code in split_code(files.text(rel))[1] if len(code) <= MAX_LINE] for rel in targets}
     found: list[dict[str, Any]] = []
     done: set[str] = set()
     for rel in targets:
@@ -272,6 +282,15 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
         out: list[dict[str, Any]] = []
         reported: set[str] = set()
 
+        wording: dict[int, bool] = {}
+
+        def hedged(line: int) -> bool:
+            """Checked once per line; an absurdly long line counts as hedged, so nothing is claimed about it."""
+            if line not in wording:
+                text_of_line = lines[line - 1]
+                wording[line] = len(text_of_line) > MAX_LINE or bool(HEDGED.search(text_of_line))
+            return wording[line]
+
         def report(level: str, code: str, key: str, message: str, fix: str, line: int) -> None:
             if key not in reported:
                 reported.add(key)
@@ -283,6 +302,8 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
                 if target and looks_like_file and not paths.exists(target):
                     report("error", "broken-import", "@" + written, f"@{written} does not exist, so nothing is imported.", "Fix the path or remove the import", line)
         for line, claim, is_link in path_claims(text):
+            if len(reported) >= MAX_FINDINGS_PER_FILE:
+                break
             clean = claim.rstrip("/")
             parts = clean.split("/")
             if set(parts) & RUNTIME_DIRS or (parts[0].startswith(".") and parts[0] != ".github"):
@@ -292,7 +313,7 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
             homes = {base, owner, ""}
             if any(paths.exists(posixpath.normpath(join(h, clean))) for h in homes):
                 continue
-            if HEDGED.search(lines[line - 1]):
+            if hedged(line):
                 continue
             first = parts[0]
             rooted = any(join(h, first) in paths.dirs for h in homes)
@@ -307,18 +328,18 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
                 for match in RUN.finditer(code):
                     tool, name = match.groups()
                     binary = tool != "npm" and (name in deps or "." in name or not scripts)
-                    if name not in scripts and not binary and not HEDGED.search(lines[line - 1]):
+                    if name not in scripts and not binary and not hedged(line):
                         report("error", "missing-script", "run " + name, f"`{tool} run {name}` will fail: no package.json here has a {name} script.",
                                _closest(name, scripts), line)
             if goals is not None:
                 for match in MAKE.finditer(code):
-                    if match.group(1) not in goals and not HEDGED.search(lines[line - 1]):
+                    if match.group(1) not in goals and not hedged(line):
                         report("error", "missing-make-target", "make " + match.group(1), f"`make {match.group(1)}` will fail: no Makefile here has that target.",
                                _closest(match.group(1), goals), line)
         if len(managers) == 1 and base == "":
             actual = next(iter(managers))
             uses = [(line, m.group(1)) for line, code in all_code[rel] for m in PM_USE.finditer(code)]
-            wrong = [(line, pm) for line, pm in uses if pm != actual and not HEDGED.search(lines[line - 1])]
+            wrong = [(line, pm) for line, pm in uses if pm != actual and not hedged(line)]
             if wrong and all(pm != actual for _, pm in uses):
                 report("warning", "wrong-package-manager", "pm", f"This tells agents to use {wrong[0][1]}, but the project uses {actual}.", f"Use {actual} in the commands", wrong[0][0])
         found += out[:MAX_FINDINGS_PER_FILE]
