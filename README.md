@@ -72,7 +72,7 @@ Other agents that support [Agent Skills](https://agentskills.io): copy the folde
 Comments on the exact line in a pull request when instructions go stale:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
 - uses: karanzykx/repomoor@v0.2.0
   with:
     agents: claude,codex   # optional: only the agents your team uses
