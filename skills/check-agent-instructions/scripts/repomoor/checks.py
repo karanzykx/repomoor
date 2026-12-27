@@ -152,8 +152,10 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
         limit, _ = codex_settings(files)
         total = view.chain_bytes
         if total > limit:
-            found.append(finding("error", "over-codex-limit", view.chain_end,
-                                 f"Codex stops at {limit:,} bytes and these files add up to {total:,}, so the end is lost.",
+            # Codex's guide says the limit covers all files together; its settings page says each file. Certain only if one file is too big.
+            alone = view.chain_largest > limit
+            found.append(finding("error" if alone else "warning", "over-codex-limit", view.chain_end,
+                                 f"Codex stops at {limit:,} bytes and these files add up to {total:,}, so the end {'is' if alone else 'may be'} lost.",
                                  "Shorten the files, or move part of them into subfolders", agent="codex", measure=(total, limit, "bytes")))
     seen: set[str] = set()
     for view in views:

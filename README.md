@@ -144,6 +144,7 @@ gave Gemini CLI nothing at the start, and 9 gave Codex nothing.
 | `repomoor verify [PATH]` | Checks the project's contracts |
 | `repomoor coverage [PATH]` | Shows what each agent loads in every folder with instructions, for monorepos |
 | `repomoor compare BEFORE [AFTER]` | Shows what changed for each agent between two copies of a project |
+| `repomoor evidence LOG [PATH]` | Turns a Claude Code hook log into an evidence file for `verify --evidence` |
 | `repomoor starter [PATH]` | Prints a short `AGENTS.md` draft from commands your project defines. `--write` creates it only if no agent instructions exist |
 | `repomoor advise [PATH]` | The questionnaire from version 0.1 about optional extra tools. See the [operator guide](docs/OPERATOR_GUIDE.md) |
 
@@ -157,11 +158,9 @@ prove and leaves room for the rules only you know.
 
 ## What it cannot tell you
 
-- **Whether an agent really loaded a file.** Results are predictions from documentation. RepoMoor runs no agent, and personal settings can change what loads.
+- **Whether an agent really loaded a file, on its own.** Results are predictions from documentation. RepoMoor runs no agent, and personal settings can change what loads. For Claude Code you can [record a session](docs/EVIDENCE.md) and check the prediction against it.
 - **Whether an agent follows the instructions**, or whether the code it writes is right.
 - **The exact token count.** Counts are estimates (characters / 4).
-
-Comparing predictions with what agents report is planned, not built. See the [roadmap](docs/ROADMAP.md).
 
 ## Safety
 
@@ -173,7 +172,7 @@ More in the [safety model](docs/SAFETY.md).
 
 ## Documentation
 
-[Contracts](docs/CONTRACTS.md) · [Agent file reference](docs/AGENT_FILES.md) · [FAQ](docs/FAQ.md) · [Architecture](docs/ARCHITECTURE.md) ·
+[Contracts](docs/CONTRACTS.md) · [Evidence](docs/EVIDENCE.md) · [Agent file reference](docs/AGENT_FILES.md) · [FAQ](docs/FAQ.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Safety model](docs/SAFETY.md) · [Operator guide](docs/OPERATOR_GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contributing and license

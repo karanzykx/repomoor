@@ -14,7 +14,7 @@
 |---|---|
 | What is an agent expected to receive? | Shipped, as a prediction |
 | Which important instructions did a change take away? | Shipped, with contracts and comparison |
-| What did the agent demonstrably receive? | Planned |
+| What did the agent report it received? | Shipped for Claude Code, from a recorded session |
 | Which engineering rules did the agent break? | Planned |
 
 **Principles.** Local, deterministic, standard library only. A prediction is never called an observation. Delivery of an instruction is not

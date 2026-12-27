@@ -190,7 +190,24 @@ def verify_report(result: dict[str, Any]) -> str:
         out.append({"pass": "Result: every contract that was checked holds.", "fail": "Result: verification failed.",
                     "incomplete": "Result: verification is incomplete. Unknown is not a pass."}[result["status"]])
         out.append(BASIS)
+    if result.get("evidence"):
+        out += ["", *_evidence(result["evidence"], result["results"])]
     return "\n".join(_clean(line) for line in "\n".join(out).split("\n"))
+
+
+def _evidence(item: dict[str, Any], results: list[dict[str, Any]]) -> list[str]:
+    from_where = {"claude-code-hook": "recorded by Claude Code's InstructionsLoaded hook", "user-supplied": "supplied by hand or by another tool",
+                  "synthetic": "SYNTHETIC, not a real session", "unknown": "of unknown origin"}[item["source"]]
+    version = f" {item['agent_version']}" if item["agent_version"] else ", version not recorded"
+    out = [f"Evidence: {item['agent']}{version}, started in {item['scope']}, {from_where}, " + ("complete for the start of the session" if item["completeness"] == "startup" else "partial")]
+    if not item["used"]:
+        return out + ["  Not used, so nothing was confirmed:"] + [f"  {p['message']}" for p in item["problems"]]
+    words = {"agrees": "as predicted", "not-predicted": "loaded, but NOT predicted", "not-reported": "predicted, but NOT reported", "not-settled": "predicted, not reported; this capture cannot tell"}
+    out += [f"  {c['path']}: {words[c['outcome']]}" for c in item["comparisons"][:MAX_LISTED]]
+    if len(item["comparisons"]) > MAX_LISTED:
+        out.append(f"  {len(item['comparisons']) - MAX_LISTED} more (--json lists them)")
+    confirmed = sum(r["reason_code"] == "reported" for r in results)
+    return out + [f"  {confirmed} contract check(s) confirmed by it. The others are predictions. The file is a report, not a proof."]
 
 
 TITLES = {"regression": "BROKE", "worsened": "WORSE", "failing-unverified-before": "FAIL", "new-failing": "FAIL", "existing-failure": "still",

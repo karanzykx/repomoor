@@ -8,10 +8,9 @@ from __future__ import annotations
 import posixpath
 from typing import Any
 
-from .loading import KNOWN_NAMES, NAMES, Files, build_view, expand, instruction_files, loading_state
+from .loading import KNOWN_NAMES, NAMES, SETTINGS_FILES, Files, build_view, expand, instruction_files, loading_state
 
 MAX_SCOPES = 60
-SETTINGS = {".codex/config.toml": "codex", ".gemini/settings.json": "gemini"}
 
 
 def scopes(files: Files, contracts: list[dict[str, Any]]) -> tuple[list[str], int]:
@@ -65,8 +64,8 @@ def reach(before: Files, after: Files, contracts: dict[str, Any] | None, declare
         for agent in agents:
             for folder in folders:
                 views = [build_view(agent, side, folder) for side in (before, after)]
-                if rel in SETTINGS:
-                    hit = SETTINGS[rel] == agent and [x["path"] for x in views[0]["always"]] != [x["path"] for x in views[1]["always"]]
+                if rel in SETTINGS_FILES:
+                    hit = SETTINGS_FILES[rel] == agent and [x["path"] for x in views[0]["always"]] != [x["path"] for x in views[1]["always"]]
                 else:
                     hit = any(rel in (x["path"], x.get("resolves_to")) for v in views for group in ("always", "when_relevant") for x in v[group])
                 if hit:
@@ -81,4 +80,4 @@ def _texts(files: Files) -> set[str]:
     found = set(instruction_files(files))
     for rel in list(found):
         found.update(expand(files, rel)[1:])
-    return found | {s for s in SETTINGS if s in files.present}
+    return found | {s for s in SETTINGS_FILES if s in files.present}

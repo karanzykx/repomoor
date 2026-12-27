@@ -29,6 +29,7 @@ NAMES = {
     "cursor": "Cursor", "gemini": "Gemini CLI",
 }
 CODEX_LIMIT = 32 * 1024
+SETTINGS_FILES = {".codex/config.toml": "codex", ".gemini/settings.json": "gemini"}  # project settings that change what loads
 CLAUDE_HOPS = 4
 CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
 RULE_FOLDERS = (".claude/rules", ".cursor/rules", ".github/instructions")
@@ -219,7 +220,8 @@ class View:
         self.note = ""
         self.contents_known = True
         self.folders_known = True
-        self.chain_bytes = 0  # Codex only: size of every file in its chain, and the last of them
+        self.chain_bytes = 0  # Codex only: size of every file in its chain, the largest, and the last of them
+        self.chain_largest = 0
         self.chain_end = ""
         self._real: set[str] = set()
         self._later: set[str] = set()
@@ -341,6 +343,7 @@ def codex_view(files: Files, start: str) -> View:
                 if view.loads and view.loads[-1]["path"] == chosen:
                     view.loads[-1]["cut_off"] = used + size > limit
             used += size
+            view.chain_largest = max(view.chain_largest, size)
             view.chain_end = chosen
         view.chain_bytes = used
         for other in candidates:

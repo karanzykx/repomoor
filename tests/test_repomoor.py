@@ -796,16 +796,16 @@ class ModuleBoundaryTests(unittest.TestCase):
     # Internal modules each module may import. cli is the only composition root.
     ALLOWED = {
         "constants": set(), "fs": set(), "parsing": set(), "recommender": set(), "catalog": set(),
-        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing", "patterns"}, "patterns": set(), "coverage": {"loading"}, "output": set(), "compare": {"checks", "loading"}, "contracts": {"checks", "fs", "loading", "parsing"},
+        "inventory": {"fs", "scanner"}, "loading": {"fs", "parsing", "patterns"}, "patterns": set(), "coverage": {"loading"}, "evidence": {"fs", "loading", "parsing"}, "output": set(), "compare": {"checks", "loading"}, "contracts": {"checks", "fs", "loading", "parsing"},
         "checks": {"fs", "inventory", "loading", "parsing", "scanner"}, "starter": {"checks", "fs", "loading", "parsing"},
         "questions": {"parsing"}, "scanner": {"constants", "fs", "parsing"}, "report": {"constants", "fs"},
         "doctor": {"constants", "fs", "parsing"},
-        "cli": {"catalog", "checks", "compare", "contracts", "coverage", "inventory", "loading", "output", "starter", "constants", "doctor", "fs", "parsing", "questions", "recommender", "report", "scanner"},
+        "cli": {"catalog", "checks", "compare", "contracts", "coverage", "evidence", "inventory", "loading", "output", "starter", "constants", "doctor", "fs", "parsing", "questions", "recommender", "report", "scanner"},
         "__init__": set(), "__main__": {"cli"},
     }
     # Explicit stdlib allowlist (works on every supported Python). Process, network and
     # deletion modules such as subprocess, socket, urllib or shutil are deliberately absent.
-    STDLIB_ALLOWED = {"__future__", "argparse", "collections", "errno", "fnmatch", "importlib", "json", "os", "pathlib", "posixpath", "re", "stat", "sys", "typing"}
+    STDLIB_ALLOWED = {"__future__", "argparse", "collections", "errno", "fnmatch", "hashlib", "importlib", "json", "os", "pathlib", "posixpath", "re", "stat", "sys", "typing"}
     WRITE_CALLS = {"write_text", "write_bytes", "mkdir", "makedirs", "fdopen", "rename", "replace", "unlink", "rmdir", "symlink_to", "touch", "chmod"}
 
     def _modules(self):

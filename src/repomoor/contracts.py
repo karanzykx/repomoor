@@ -41,6 +41,9 @@ REASONS = {
     "within-budget": "The estimated startup text is within the budget.",
     "over-budget": "The estimated startup text is over the budget.",
     "not-settled": "The files that were read do not settle it.",
+    "reported": "The agent reported loading the file.",
+    "not-reported": "A complete capture does not list the file, although it was predicted.",
+    "evidence-disagrees": "The agent reported loading a file that should not load by the documented rules.",
 }
 # A budget that was already exceeded is worse when the estimate grows by this share and this many tokens.
 MATERIAL_TOKENS = (0.10, 100)

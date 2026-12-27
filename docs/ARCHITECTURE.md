@@ -26,7 +26,8 @@ flowchart LR
 - **Contracts.** `contracts.py` validates the whole file first and evaluates it on the inventory that was already taken. `compare_contracts` is pure: the baseline's contracts are evaluated on both versions and decide the result; the candidate's are evaluated for what it adds or changes. See [Contracts](CONTRACTS.md).
 - **Folders.** `coverage.py` looks at the root, the folders contracts name and the folders with instructions of their own, at most 60 of them, on one inventory. Views are built once per agent and folder. `reach` compares the instruction files of two versions and follows the loading rules; it says nothing about what the words mean.
 - **Patterns.** `patterns.py` judges only syntax the vendor documents and calls a pattern dead only if no reading of it matches a file. Anything else is not known, including folders that are not scanned.
-- **Future boundary.** Runtime evidence will arrive as data that this package reads. Anything that starts an agent belongs in a separate, opt-in program.
+- **Evidence.** `evidence.py` keeps only relative paths, hashes and phases from a hook log, and ties them to the exact instruction files. Evidence for other files, folders or agents is not used. It can confirm or fail a contract, and a missing record counts only in a capture declared complete.
+- **Future boundary.** Anything that starts an agent belongs in a separate, opt-in program.
 - **GitHub Action.** `scripts/action.sh` picks the version to compare with, prepares both folders and starts RepoMoor once. That run prints the report and the annotations; its exit status decides the job. Git runs only there, never in `src/`.
 - Finding codes (`FINDING_CODES`) and `schema_version` are part of the JSON contract. Codes are never renamed.
 - `skills/check-agent-instructions/scripts` is a copy of `src/repomoor`, because skills are installed as a folder on their own. `scripts/sync-skill.py` makes it and a test fails if it is stale.
@@ -62,6 +63,7 @@ flowchart LR
 | `contracts.py` | Contract file, evaluation, and comparison of two policies | `checks`, `fs`, `loading`, `parsing` |
 | `patterns.py` | Whether rule patterns match any file | none |
 | `coverage.py` | What loads in each folder; what a changed file reaches | `loading` |
+| `evidence.py` | Hook log to evidence file; evidence against prediction | `fs`, `loading`, `parsing` |
 | `output.py` | Text report and GitHub annotations | none |
 | `starter.py` | Draft `AGENTS.md` from verified commands | `checks`, `fs`, `loading`, `parsing` |
 | `scanner.py` | `enumerate_repo`, `project_signals`, known paths/keywords | `constants`, `fs`, `parsing` |
