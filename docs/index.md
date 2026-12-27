@@ -4,7 +4,7 @@
 out of date.** Free, open source, offline and read-only.
 
 ```bash
-uvx --from git+https://github.com/karanzykx/repomoor repomoor .
+uvx repomoor .
 ```
 
 - [Which instruction files does each AI coding agent read?](AGENT_FILES.md) A sourced table for Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI.

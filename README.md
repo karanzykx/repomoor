@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/karanzykx/repomoor/actions/workflows/ci.yml/badge.svg)](https://github.com/karanzykx/repomoor/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/karanzykx/repomoor?label=release)](https://github.com/karanzykx/repomoor/releases/latest)
+[![PyPI](https://img.shields.io/pypi/v/repomoor)](https://pypi.org/project/repomoor/)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/karanzykx/repomoor/blob/main/LICENSE)
 
@@ -49,10 +50,17 @@ RepoMoor reports a path that its `AGENTS.md` still names after the file was dele
 With [uv](https://docs.astral.sh/uv/), without installing anything permanently:
 
 ```bash
-uvx --from git+https://github.com/karanzykx/repomoor repomoor .
+uvx repomoor .
 ```
 
-Or with plain Python 3.10 or newer:
+Or install it with pip:
+
+```bash
+pip install repomoor
+repomoor .
+```
+
+Or run it from a clone, with plain Python 3.10 or newer:
 
 ```bash
 git clone https://github.com/karanzykx/repomoor.git
