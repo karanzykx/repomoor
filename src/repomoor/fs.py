@@ -66,6 +66,23 @@ def safe_read(root: Path, rel: str) -> str | None:
     return read_bounded(root, rel)[0]
 
 
+def resolves_inside(root: Path, rel: str) -> str | None:
+    """Follow symlinks for `rel` and return the real path relative to root, or None if it leaves root."""
+    try:
+        return (root / rel).resolve().relative_to(root.resolve()).as_posix()
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def read_instruction(root: Path, rel: str, limit: int = MAX_MANIFEST_BYTES) -> tuple[str | None, str | None]:
+    """Like read_bounded, but accepts a symlink whose target stays inside root. Linking CLAUDE.md
+    to AGENTS.md is a common setup. A link that leaves the root is reported, never read."""
+    target = resolves_inside(root, rel)
+    if target is None:
+        return None, "outside-project"
+    return read_bounded(root.resolve(), target, limit)
+
+
 # Directory-fd traversal (openat-style) is used where the platform supports it. Every
 # path component is opened relative to the already-open parent with O_NOFOLLOW, so a
 # directory swapped for a symlink mid-run cannot redirect a write outside the root.

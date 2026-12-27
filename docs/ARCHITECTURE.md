@@ -8,7 +8,22 @@
 4. Recommend *complementary*, not redundant, tools.
 5. Preserve enough facts and decision history to revisit recommendations after a project evolves.
 
-## Implemented architecture (v0.1.0)
+## The agent check (default command)
+
+```mermaid
+flowchart LR
+  Walk[inventory: file names, .gitignore] --> Views[loading: one view per agent]
+  Views --> Checks[checks: visibility and truth findings]
+  Walk --> Checks
+  Checks --> Out[output: text, JSON, GitHub annotations]
+```
+
+- `loading.py` holds every vendor rule as one small function per agent. `DOCS` links the source and `VERIFIED` says when it was last checked. `docs/AGENT_FILES.md` is the same information in prose; tests keep the links, the date and the finding codes in step.
+- `checks.py` prefers silence to a guess. A path is reported only if the text presents it as existing, it is not ignored or generated, and nothing in the tree matches it. `test_quiet_when_it_cannot_be_sure` lists the real false alarms that shaped this.
+- Finding codes (`FINDING_CODES`) and `schema_version` are part of the JSON contract. Codes are never renamed.
+- `skills/check-agent-instructions/scripts` is a copy of `src/repomoor`, because skills are installed as a folder on their own. `scripts/sync-skill.py` makes it and a test fails if it is stale.
+
+## The advisor (`repomoor advise`)
 
 ```mermaid
 flowchart LR
@@ -25,13 +40,18 @@ flowchart LR
   Catalog[Bundled JSON tool catalog] --> CLI
 ```
 
-### Modules (since the v0.3 split)
+### Modules
 
 | Module | Owns | May import (RepoMoor) |
 |---|---|---|
 | `constants.py` | `VERSION`, `OUTPUT_DIR` | none |
 | `fs.py` | Bounded project-contained reads and `safe_create`, the **only** file writer | none |
 | `parsing.py` | Bounded JSON parsing that returns an issue code instead of raising | none |
+| `inventory.py` | One bounded walk for the agent check, `.gitignore` matching | `fs`, `scanner` |
+| `loading.py` | What each agent reads: vendor rules, imports, front matter | `fs`, `parsing` |
+| `checks.py` | `FINDING_CODES` and all findings | `fs`, `inventory`, `loading`, `parsing`, `scanner` |
+| `output.py` | Text report and GitHub annotations | none |
+| `starter.py` | Draft `AGENTS.md` from verified commands | `checks`, `fs`, `loading`, `parsing` |
 | `scanner.py` | `enumerate_repo`, `project_signals`, known paths/keywords | `constants`, `fs`, `parsing` |
 | `questions.py` | `QUESTIONS`, prompts, strict `--answers` loader | `parsing` |
 | `recommender.py` | `REASON_CODES`, `make_recommendations`; pure, no I/O | none |

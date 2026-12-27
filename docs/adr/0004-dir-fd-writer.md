@@ -16,4 +16,4 @@
 
 ## Consequences
 
-On POSIX, a concurrent symlink swap can make a write fail or land in the directory that was actually opened (which may have been renamed within the project), but it cannot redirect the write outside the root. Windows remains best-effort until a junction-aware design and a Windows CI job exist (backlog P0-04). Error statuses keep their v0.2 wording, so callers and reports are unchanged.
+On POSIX, a concurrent symlink swap can make a write fail or land in the directory that was actually opened (which may have been renamed within the project), but it cannot redirect the write outside the root. Windows remains best-effort until a junction-aware design and a Windows CI job exist. Error statuses keep their v0.2 wording, so callers and reports are unchanged.

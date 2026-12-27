@@ -1,0 +1,19 @@
+# GitHub Pages settings (built from the docs folder).
+title: RepoMoor
+description: See which instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, Cursor rules, Copilot instructions) each AI coding agent really reads.
+url: https://karanzykx.github.io
+baseurl: /repomoor
+theme: jekyll-theme-primer
+plugins:
+  - jekyll-sitemap
+  - jekyll-seo-tag
+exclude: [ADAPTER_SPEC.md, BENCHMARKS.md, PRODUCT_SPEC.md, RELEASE_CHECKLIST.md, SOURCES.md, adr]
+defaults:
+  - scope: {path: "AGENT_FILES.md"}
+    values:
+      title: Which files do AI coding agents read? AGENTS.md vs CLAUDE.md vs GEMINI.md
+      description: A sourced table of the instruction files Claude Code, Codex, GitHub Copilot, Cursor and Gemini CLI read, and why Claude Code can ignore AGENTS.md.
+  - scope: {path: "FAQ.md"}
+    values:
+      title: AGENTS.md and CLAUDE.md questions, answered
+      description: Why Claude Code ignores AGENTS.md, whether Gemini CLI reads it, how long instruction files should be, and more.

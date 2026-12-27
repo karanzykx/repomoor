@@ -4,6 +4,8 @@
 
 ## Problem statement
 
+Each AI coding agent reads different instruction files, the rules change often, and nothing tells you when a file is ignored or out of date. Since v0.2 the main job is to show that and help fix it. The rest of this page describes the older advisor (`repomoor advise`).
+
 AI coding tools repeatedly scan unrelated files, re-investigate architectural decisions, and handle verbose terminal output. Installing a blanket collection of MCP servers can increase overhead, tool confusion, and maintenance while providing no proven gain. Project size and architecture differ, so a universal stack is inappropriate.
 
 ## Intended users

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Project-local, non-destructive AI coding stack advisor (stdlib only).
+"""Command line entry point (stdlib only).
+
+    repomoor [PATH]            what each AI coding agent reads here, and what is broken
+    repomoor starter [PATH]    draft a short AGENTS.md from verified commands
+    repomoor advise [PATH]     the v0.1 questionnaire about extra tools
 
 Never follows project symlinks; never installs/executes third-party software;
 never changes an existing file. Discovery uses names and bounded local manifests.
@@ -13,21 +17,124 @@ import sys
 
 # Re-exported so `from repomoor import cli; cli.<name>` keeps working for v0.2 callers and tests.
 from .catalog import load_catalog
+from .checks import FINDING_CODES, check
 from .constants import OUTPUT_DIR, VERSION
 from .doctor import check_project
 from .fs import MAX_MANIFEST_BYTES, is_local_regular_file, local_exists, read_bounded, safe_create, safe_read
+from .inventory import take_inventory
+from .loading import NAMES, VERIFIED, Files, instruction_files
+from .output import github_annotations, text_report
 from .parsing import MAX_JSON_DEPTH, parse_json
 from .questions import (ANSWERS_VERSION_KEY, MAX_ANSWERS_BYTES, QUESTIONS, AnswersError,
                         answers_from_user, choose, load_answers_file)
 from .recommender import REASON_CODES, complexity_evidence, make_recommendations
 from .report import artifact_candidates, context_markdown, evidence_text, rec_markdown
+from .starter import draft
 from .scanner import (MAX_DIR_ENTRIES, MAX_DIRS_DEFAULT, AGENT_PATHS, INSTRUCTION_PATHS, NESTED_RULE_NAMES, EXISTING_GRAPH_KEYWORDS, MANIFEST_NAMES, OUTPUT_KEYWORDS,
                       REPO_CONFIG_PATHS, SKIP_DIRS, SOURCE_EXTS, contains_keyword_in_config,
                       enumerate_repo, project_signals)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Project-only AI coding tool advisor. No installs; no overwrites; stdlib-only.")
+ADVISOR_FLAGS = {"--catalog", "--doctor", "--apply", "--integrate", "--non-interactive", "--answers", "--max-files", "--max-depth", "--max-dirs"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if hasattr(sys.stdout, "reconfigure"):  # a file name the console cannot show must not crash the run
+        sys.stdout.reconfigure(errors="backslashreplace")
+    if argv[:1] == ["advise"]:
+        return advise_main(argv[1:])
+    if argv[:1] == ["starter"]:
+        return starter_main(argv[1:])
+    if any(a.split("=")[0] in ADVISOR_FLAGS for a in argv):  # v0.1 command lines keep working
+        return advise_main(argv)
+    return check_main(argv[1:] if argv[:1] == ["check"] else argv)
+
+
+def _project(parser: argparse.ArgumentParser, given: str) -> Path:
+    root = Path(given).expanduser().resolve()
+    if not root.is_dir():
+        parser.error("Project path does not exist or is not a directory")
+    return root
+
+
+def check_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="repomoor", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Show which instruction files each AI coding agent reads in a project, and find the ones that\n"
+                    "are ignored, broken or out of date. Read-only, offline, no installs.",
+        epilog="other commands:\n  repomoor starter [PATH]   draft a short AGENTS.md from commands the project defines\n"
+               "  repomoor advise [PATH]    questionnaire about optional extra tools (see advise --help)\n\n"
+               f"Loading rules were last checked against the vendors' documentation on {VERIFIED}.")
+    parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
+    parser.add_argument("--agents", metavar="LIST", help="only these agents, comma separated: " + ", ".join(NAMES))
+    parser.add_argument("--from", dest="start", default="", metavar="DIR", help="subfolder the agent is started in, for monorepos (default: the project root)")
+    parser.add_argument("--strict", action="store_true", help="exit with status 1 if there are errors or warnings (for CI)")
+    form = parser.add_mutually_exclusive_group()
+    form.add_argument("--json", action="store_true", help="print the full result as JSON")
+    form.add_argument("--github", action="store_true", help="print GitHub Actions annotations")
+    form.add_argument("--verbose", action="store_true", help="list every file and note")
+    parser.add_argument("--version", action="version", version=VERSION)
+    args = parser.parse_args(argv)
+    root = _project(parser, args.root)
+    agents = list(NAMES)
+    if args.agents is not None:
+        agents = list(dict.fromkeys(a.strip().lower() for a in args.agents.split(",") if a.strip()))
+        if not agents or set(agents) - set(NAMES):
+            parser.error("--agents must be a comma separated list of: " + ", ".join(NAMES))
+    start = ""
+    if args.start:
+        try:
+            start = (root / args.start).resolve().relative_to(root).as_posix()
+        except ValueError:
+            parser.error("--from must be a folder inside the project")
+        if not (root / start).is_dir():
+            parser.error("--from must be a folder inside the project")
+        start = "" if start == "." else start
+    result = check(root, take_inventory(root), start, agents, args.agents is not None)
+    result = {"schema_version": 1, "repomoor": VERSION, "rules_verified": VERIFIED, "name": root.name or str(root),
+              "root": str(root), "given": args.root, "start": start, **result}
+    if args.json:
+        del result["given"]
+        print(json.dumps(result, indent=2, ensure_ascii=True))
+    elif args.github:
+        # Annotations need paths relative to the repository checkout, not to PATH.
+        try:
+            prefix = root.relative_to(Path.cwd().resolve()).as_posix()
+        except ValueError:
+            prefix = "."
+        lines = github_annotations(result, "" if prefix == "." else prefix + "/")
+        if lines:
+            print(lines)
+    else:
+        print(text_report(result, args.verbose))
+    return 1 if args.strict and (result["counts"]["error"] or result["counts"]["warning"]) else 0
+
+
+def starter_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="repomoor starter", description="Draft a short AGENTS.md from commands the project defines. Prints it; nothing is written without --write.")
+    parser.add_argument("root", nargs="?", default=".", metavar="PATH", help="project folder (default: current folder)")
+    parser.add_argument("--write", action="store_true", help="create AGENTS.md, only if the project has no agent instructions yet")
+    args = parser.parse_args(argv)
+    root = _project(parser, args.root)
+    inventory = take_inventory(root)
+    files = Files(root, inventory)
+    text = draft(files, root.name or "Project")["text"]
+    if not args.write:
+        print(text, end="")
+        return 0
+    existing = instruction_files(files)
+    if existing or inventory["truncated"]:
+        why = "agent instructions already exist (" + ", ".join(existing[:5]) + ")" if existing else "the project is too large to rule out existing instructions"
+        print(f"Nothing written: {why}. Run without --write to see the draft.", file=sys.stderr)
+        return 1
+    status = safe_create(root, "AGENTS.md", text)
+    print("AGENTS.md:", status)
+    return 1 if status.startswith(("ERROR", "REFUSED")) else 0
+
+
+def advise_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="repomoor advise", description="Project-only AI coding tool advisor. No installs; no overwrites; stdlib-only.")
     parser.add_argument("root", nargs="?", default=".", help="Project directory (default: current directory)")
     parser.add_argument("--catalog", action="store_true", help="List informational tool catalog without reading a project")
     parser.add_argument("--doctor", action="store_true", help="Inspect project-local configuration and saved profile without writing")
@@ -40,7 +147,7 @@ def main() -> int:
     parser.add_argument("--max-depth", type=int, default=6, help="Maximum directory depth (default: 6)")
     parser.add_argument("--max-dirs", type=int, default=MAX_DIRS_DEFAULT, help=f"Maximum number of directories to visit (default: {MAX_DIRS_DEFAULT})")
     parser.add_argument("--version", action="version", version=VERSION)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.catalog:
         if args.apply or args.integrate or args.doctor:
             parser.error("--catalog cannot be combined with --apply, --integrate, or --doctor")

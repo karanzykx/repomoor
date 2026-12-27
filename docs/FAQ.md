@@ -1,41 +1,61 @@
 # Frequently asked questions
 
-## Will RepoMoor automatically install all 19 tools?
+## Why does Claude Code ignore my AGENTS.md?
 
-No. That would create overlapping integrations, hidden dependencies and potentially non-local configuration effects. The alpha recommends a minimal subset and intentionally stops before any third-party installation. Adapter planning is future work.
+A `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working folder or above it. Claude Code then reads
+those and skips `AGENTS.md`. Add the line `@AGENTS.md` to that file.
+[More causes and details](AGENT_FILES.md#why-is-claude-code-ignoring-my-agentsmd).
 
-## Does it lower AI token usage by itself?
+## Should I use AGENTS.md or CLAUDE.md?
 
-The CLI itself does not change how Claude Code or Cursor consumes tokens unless you opt into creating and using a lightweight agent instruction. The principal current value is an explainable plan and project notes; any actual savings must be measured through a controlled task evaluation.
+Use `AGENTS.md` for shared instructions if your team uses more than one agent. Add a `CLAUDE.md` only for
+Claude-specific extras, and start it with `@AGENTS.md`.
 
-## Does it check global Claude Code, Cursor or MCP installations?
+## Does Gemini CLI read AGENTS.md?
 
-No. That restriction is part of the project specification. It looks at known files under the explicitly selected project root only. An MCP name appearing in project config is not proof the binary works.
+Not by default. Add `{"context": {"fileName": ["AGENTS.md", "GEMINI.md"]}}` to `.gemini/settings.json`.
 
-## Will it change my existing `CLAUDE.md`, `AGENTS.md` or Cursor rules?
+## How long should these files be?
 
-No. RepoMoor never overwrites existing files. `--integrate` is disabled if known project agent rules already exist, and there is no automatic merge. It does not modify MCP config or hooks.
+Short. Anthropic suggests under 200 lines per file, and Codex stops at 32 KiB in total by default. Leave out what an agent
+can learn by reading the code. Move rules that matter for a few files into scoped rules.
 
-## What happens if the generated report is old?
+## Does RepoMoor lower my token usage?
 
-`--doctor` can identify changes in sampled language counts or detected manifest paths; it cannot detect every semantic source change. The project owner must explicitly archive/delete old generated files to allow recreation, because RepoMoor intentionally has no force-overwrite mode.
+Not by itself. It shows roughly how much text each agent loads every session, so you can decide what to cut. Those counts
+are estimates (characters / 4), not measured usage, and RepoMoor makes no savings claims.
 
-## Why not automatically generate an index for every project?
+## Claude Code can audit instruction files too. Why use this?
 
-Small and early projects often work well with built-in search. Graph build and maintenance, MCP prompt overhead and incorrect graph coverage may outweigh savings. Pilot one tool only after a repeatable task bottleneck appears.
+`/doctor prompt-audit` in Claude Code asks the model to review your instructions, which is good at judging wording.
+RepoMoor compares five agents with fixed rules, gives the same answer every time, uses no model and runs in CI. They work
+well together.
 
-## Why Python rather than pure Bash?
+## Why a skill and not an MCP server?
 
-Python's standard library offers cross-platform JSON, filesystem traversal, argument parsing, and test tooling without invoking external commands. The POSIX `.sh` wrapper is included for convenience, while Windows can call `repomoor.py` directly.
+A skill loads only when you need it. An MCP server would add tool descriptions to your agent's context, for something you
+run now and then.
+
+## Will it change my files?
+
+The check never writes. `repomoor starter --write` creates an `AGENTS.md` only when the project has no agent instructions.
+`repomoor advise --apply` creates report files. Nothing overwrites an existing file.
+
+## Does it look at my global settings?
+
+No. It only reads inside the folder you choose. Personal and organisation-wide instructions also reach your agents, so the
+real context can be larger than shown.
+
+## A finding is wrong. What now?
+
+Please [open an issue](https://github.com/karanzykx/repomoor/issues) with the line that caused it. False alarms are bugs.
+To check only the agents you use, pass `--agents`.
 
 ## Is it safe for confidential work?
 
-There are no network calls or telemetry in the core. The scan nevertheless processes project filenames and bounded local manifests/config, and generated profiles reveal some repository structure. Review reports before committing or uploading. The program is not a security sandbox against malicious concurrent filesystem modification. See [safety](SAFETY.md).
+There are no network calls and no telemetry. The output contains file names and short pieces of your instruction files,
+so review it before you share it. See the [safety model](SAFETY.md).
 
-## Do I need to install Python dependencies?
+## What happened to the tool recommendations from version 0.1?
 
-No for `python3 repomoor.py`. Optional installation as a Python package uses `pip` and is outside RepoMoor's own operations.
-
-## Why is `AGENTS.md` selected for both agents?
-
-Current Claude Code and Cursor documentation supports shared project instructions. Creating both `AGENTS.md` and `CLAUDE.md` with identical text would risk duplicate always-loaded context. If an existing rules system is detected, RepoMoor creates neither. Agent behavior can change, so confirm on your installed versions.
+They moved to `repomoor advise`. Old command lines with `--apply`, `--doctor`, `--catalog` or `--answers` still work.

@@ -1,0 +1,12 @@
+{
+  "name": "repomoor",
+  "description": "RepoMoor: check which instruction files each AI coding agent reads",
+  "owner": { "name": "Karan Pandya" },
+  "plugins": [
+    {
+      "name": "repomoor",
+      "source": "./",
+      "description": "See which instruction files each AI coding agent reads in your repository, and fix the ones that are ignored, duplicated or out of date."
+    }
+  ]
+}

@@ -1,4 +1,6 @@
-# Operator guide
+# Operator guide for `repomoor advise`
+
+This page covers the optional questionnaire about extra tools. For the main command, see the [README](https://github.com/karanzykx/repomoor#readme).
 
 ## Requirements
 
@@ -7,17 +9,17 @@ Python 3.10+ with a usable terminal. The bundled launcher uses only the Python s
 ## Commands
 
 ```bash
-python3 repomoor.py --help
-python3 repomoor.py /path/to/project
-python3 repomoor.py /path/to/project --non-interactive
-python3 repomoor.py /path/to/project --json
-python3 repomoor.py /path/to/project --apply
-python3 repomoor.py /path/to/project --apply --integrate
-python3 repomoor.py /path/to/project --doctor
-python3 repomoor.py /path/to/project --doctor --json
+python3 repomoor.py advise --help
+python3 repomoor.py advise /path/to/project
+python3 repomoor.py advise /path/to/project --non-interactive
+python3 repomoor.py advise /path/to/project --json
+python3 repomoor.py advise /path/to/project --apply
+python3 repomoor.py advise /path/to/project --apply --integrate
+python3 repomoor.py advise /path/to/project --doctor
+python3 repomoor.py advise /path/to/project --doctor --json
 python3 repomoor.py --catalog
 python3 repomoor.py --catalog --json
-python3 repomoor.py /path/to/project --max-files 20000 --max-depth 8 --max-dirs 10000
+python3 repomoor.py advise /path/to/project --max-files 20000 --max-depth 8 --max-dirs 10000
 ```
 
 `--json` outputs a valid JSON document and uses non-interactive defaults. There is no interactive selection when stdout is not attached to a terminal. Options use numbered entries in interactive mode. If you accept defaults on a blank repo, RepoMoor will *not* install graph/index tools.
@@ -28,7 +30,7 @@ python3 repomoor.py /path/to/project --max-files 20000 --max-depth 8 --max-dirs 
 `--answers FILE` gives the questionnaire answers up front, so runs are repeatable:
 
 ```bash
-python3 repomoor.py /path/to/project --answers examples/answers.example.json --json
+python3 repomoor.py advise /path/to/project --answers examples/answers.example.json --json
 ```
 
 Rules (any violation exits with code 2 before scanning or writing, and the error never echoes file values):

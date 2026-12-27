@@ -8,6 +8,9 @@ RepoMoor is a safety-first, project-local CLI. Read `docs/ARCHITECTURE.md`,
 - Never overwrite an existing user file; guard parent symlinks and use exclusive creation.
 - Treat repo manifests and agent configuration as untrusted inputs; never execute or print secrets from them.
 - Keep current functionality standard-library-only; optional dependencies must be explicit.
+- Every loading rule in `src/repomoor/loading.py` needs a vendor document in `DOCS`, a test, and matching text in `docs/AGENT_FILES.md`.
+- Try new checks on real public repositories before shipping them. A false alarm is a bug.
+- After changing `src/repomoor/`, run `python3 scripts/sync-skill.py`.
 - Add regression tests for every new config format, filesystem case, or adapter.
 - Maintain the tool catalog and docs when recommendations change.
 - `python3 -m unittest discover -s tests -v` is the test command.

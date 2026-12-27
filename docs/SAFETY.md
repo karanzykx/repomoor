@@ -2,7 +2,7 @@
 
 ## Non-negotiable boundaries
 
-**RepoMoor is an advisor, not an installer.** It must not run project scripts, shell commands embedded in manifests, hooks, MCP binaries, package managers, or AI tools during analysis. It must not inspect the home directory or machine-wide configuration to discover globally installed tools. It must not write outside the requested repository and must not modify existing files without a new explicit, reviewed mechanism (not available in v0.1.0).
+**RepoMoor is an advisor, not an installer.** It must not run project scripts, shell commands embedded in manifests, hooks, MCP binaries, package managers, or AI tools during analysis. It must not inspect the home directory or machine-wide configuration to discover globally installed tools. It must not write outside the requested repository and must not modify existing files without a new explicit, reviewed mechanism (not available today).
 
 ## Threats and mitigations
 
@@ -13,9 +13,11 @@
 | Regex denial of service | Patterns avoid newline-spanning repetition; the `Cargo.toml` check went from 51.6 s to milliseconds on a 190k-blank-line file | Keyword patterns are escaped literals; new patterns need a timing test |
 | Huge directory trees or folders | `--max-files`, `--max-depth`, `--max-dirs` (default 6000) and a 20,000-entry cap per listing; `scan.truncation_reasons` says which limit hit | Very deep `--max-depth` with a high `--max-dirs` can still be slow on network filesystems |
 | Manifest contains secrets | Only serialize narrow derived signals | Config is still read in process memory; memory/debuggers are outside this guarantee |
+| Instruction file is a symlink | `read_instruction` follows a link only if its target stays inside the project, because linking `CLAUDE.md` to `AGENTS.md` is common. Other links are reported, not read | Resolving and then opening is not race-free; the text is used only for checks |
+| Hostile instruction files | 192 KiB limit, bounded patterns, linear comment stripping, control characters removed from terminal output, GitHub annotations escaped. A test times worst-case inputs | New patterns need a case in that test |
 | Child directory symlink escapes repo | Skip symlinks in walk and reads | User can explicitly choose a root path that resolves through a symlink |
 | Symlinked report folder | Refuse to write through symlinked path segments | On POSIX, closed by directory-fd traversal (ADR-0004). On Windows the fallback path walk still has a check-then-open window |
-| Directory swapped for a symlink mid-write | POSIX: each part opened relative to the already-open parent with `O_NOFOLLOW`; regression tests swap a directory deterministically and under thread churn | Windows fallback is not race-free; junctions are untested (P0-04) |
+| Directory swapped for a symlink mid-write | POSIX: each part opened relative to the already-open parent with `O_NOFOLLOW`; regression tests swap a directory deterministically and under thread churn | Windows fallback is not race-free; junctions are untested |
 | Relative path with `..` or an absolute path | Checked as text before any filesystem access; refused | None known |
 | Existing user instructions overwritten | Exclusive create-only writes; detect existing rules | New file may still change behavior if user opts into `--integrate` |
 | Tool adapters perform global installation | No third-party adapters or installs in current release | Future adapters require explicit policy + verification |
@@ -33,7 +35,7 @@
 4. **Failed write.** The partial file is removed only if its device and inode still match the file this call created.
 5. **Windows / no `dir_fd`.** A check-then-open path walk with the same text validation. This is **not** race-free; avoid running it on a directory another process is changing.
 
-Still not covered: a lock or rollback journal for multi-file writes (P3-06), Windows junction semantics (P0-04), and the read side. `safe_read` still checks then reads by path, but it only feeds keyword matching and never echoes content.
+Still not covered: a lock or rollback journal for multi-file writes, Windows junction semantics, and the read side. `safe_read` still checks then reads by path, but it only feeds keyword matching and never echoes content.
 
 ## Data collected / transmitted
 
