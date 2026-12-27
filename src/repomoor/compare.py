@@ -128,7 +128,7 @@ def _losses(agent: dict[str, Any], new: list[dict[str, Any]], instructions_left:
     """A finding for every file that still exists but stopped reaching the agent, one per cause.
     A loss is left out only when a new finding is already about that very file and agent."""
     explained = {(f["agent"], f["subject"]) for f in new if f["code"] in EXPLAINS}
-    nested = {(f["agent"], f["path"]) for f in new if f["code"] == "nested-agents-md-hidden"}  # lists its files itself
+    nested = {(f["agent"], f["path"]) for f in new if f["code"] == "nested-agents-md-hidden" and f["level"] != "note"}  # lists its files itself
     lost = [t for t in agent["transitions"] if t["before"] in ("always", "conditional") and t["after"] == "not_loaded"]
     out = []
     if agent["went_silent"] and instructions_left:  # with no instruction files left at all, removing them was a choice

@@ -128,6 +128,26 @@ class ClaudeTests(Project):
             self.assertNotIn("SECRET-NEVER-ECHO", json.dumps(r))
 
 
+    def nested(self, root_text: str, **more) -> tuple[str, int | None]:
+        files = {"CLAUDE.md": "@AGENTS.md\n", "AGENTS.md": root_text, "db/AGENTS.md": "d\n", "web/AGENTS.md": "w\n", **more}
+        found = [f for f in self.check(files)["findings"] if f["code"] == "nested-agents-md-hidden"]
+        return (found[0]["level"], found[0]["measure"] and found[0]["measure"]["value"]) if found else ("", None)
+
+    def test_written_pointers_to_folder_files(self):
+        """Claude Code loads none of these by itself, but it may open a file that its instructions tell it to read."""
+        for text in ("Before changing a package, read its `AGENTS.md` if it has one.\n", "Use the most-specific `AGENTS.md`.\n",
+                     "Many packages have one. Locate and read the closest\n`AGENTS.md` before you edit.\n", "- `db/AGENTS.md` for the database\n- [web](web/AGENTS.md)\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.nested(text), ("note", None))
+        self.assertEqual(self.nested("- `db/AGENTS.md` for the database\n"), ("warning", 1))  # web/ is not mentioned
+        for text in ("Use tabs.\n", "# Every AGENTS.md\n", "Read the root `AGENTS.md` first.\n", "See `other/AGENTS.md` for each folder.\n", "Update AGENTS.md files.\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.nested(text), ("warning", 2))
+
+    def test_a_folder_called_skills_counts_but_a_skill_does_not(self):
+        self.assertEqual(self.nested("x\n", **{"src/skills/AGENTS.md": "s\n"}), ("warning", 3))
+        self.assertEqual(self.nested("x\n", **{"src/skills/pdf/AGENTS.md": "s\n", "src/skills/pdf/SKILL.md": "s\n"}), ("warning", 3))
+
     def test_a_nested_link_and_its_target_are_one_file(self):
         """airbyte links 77 nested CLAUDE.md files to the AGENTS.md next to them; those were called not read."""
         self.write({"CLAUDE.md": "c\n", "db/AGENTS.md": "d\n"})

@@ -118,7 +118,7 @@ enforced, so a change cannot pass by editing the contract it breaks. [Full descr
 | Problem | Example |
 |---|---|
 | Hidden instructions | `CLAUDE.md` or a personal `CLAUDE.local.md` makes Claude Code skip `AGENTS.md` |
-| Hidden folder instructions | With a root `CLAUDE.md`, Claude Code also skips `AGENTS.md` files in subfolders |
+| Hidden folder instructions | With a root `CLAUDE.md`, Claude Code does not load `AGENTS.md` files in subfolders by itself either |
 | Agents that get nothing | Gemini CLI does not read `AGENTS.md` unless you configure it |
 | Cut-off instructions | Codex stops at 32 KiB by default |
 | Rules that never load | A `.md` file in `.cursor/rules`, a Copilot file without `applyTo`, or patterns that match no file |
