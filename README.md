@@ -5,7 +5,7 @@
 [![CI](https://github.com/karanzykx/repomoor/actions/workflows/ci.yml/badge.svg)](https://github.com/karanzykx/repomoor/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/karanzykx/repomoor?label=release)](https://github.com/karanzykx/repomoor/releases/latest)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/karanzykx/repomoor/blob/main/LICENSE)
 
 Your team wrote down how to work in this repository. Then someone adds a three-line `CLAUDE.md`, and Claude Code silently
 stops reading your `AGENTS.md`. The code compiles, the tests pass, and nobody gets an error. The agent just starts to
@@ -40,8 +40,8 @@ RepoMoor reports a path that its `AGENTS.md` still names after the file was dele
 
 ## How it works
 
-1. **Predict.** RepoMoor reads your files and applies each vendor's [documented loading rules](docs/AGENT_FILES.md) to work out what each agent receives.
-2. **Declare.** You list what you rely on in a small [contract file](docs/CONTRACTS.md). This is optional.
+1. **Predict.** RepoMoor reads your files and applies each vendor's [documented loading rules](https://github.com/karanzykx/repomoor/blob/main/docs/AGENT_FILES.md) to work out what each agent receives.
+2. **Declare.** You list what you rely on in a small [contract file](https://github.com/karanzykx/repomoor/blob/main/docs/CONTRACTS.md). This is optional.
 3. **Compare.** On each pull request it compares both versions and reports only what the change breaks, worsens or fixes.
 
 ## Run it
@@ -72,7 +72,7 @@ Claude Code:
 ```
 
 Other agents that support [Agent Skills](https://agentskills.io): copy the folder
-[`skills/check-agent-instructions`](skills/check-agent-instructions) into your agent's skills folder, or use
+[`skills/check-agent-instructions`](https://github.com/karanzykx/repomoor/tree/main/skills/check-agent-instructions) into your agent's skills folder, or use
 `npx skills add karanzykx/repomoor`.
 
 ### In GitHub Actions
@@ -111,7 +111,7 @@ Set `missing-base: fail` to fail the job instead.
 ```
 
 Save this as `.repomoor/contracts.json` and run `repomoor verify . --strict`. In pull requests the contracts from before the change are
-enforced, so a change cannot pass by editing the contract it breaks. [Full description](docs/CONTRACTS.md).
+enforced, so a change cannot pass by editing the contract it breaks. [Full description](https://github.com/karanzykx/repomoor/blob/main/docs/CONTRACTS.md).
 
 ## What it finds without contracts
 
@@ -126,11 +126,11 @@ enforced, so a change cannot pass by editing the contract it breaks. [Full descr
 | Stale facts | Paths, npm scripts and make targets that no longer exist, with a hint if the file moved |
 
 Each finding has a stable code and most have a concrete fix. The full list, and the loading rules with a link to each vendor's
-documentation, are in **[Which instruction files does each AI coding agent read?](docs/AGENT_FILES.md)**
+documentation, are in **[Which instruction files does each AI coding agent read?](https://github.com/karanzykx/repomoor/blob/main/docs/AGENT_FILES.md)**
 
 It is meant to stay quiet when unsure. In a test on 65 well-known repositories, 53 of the 56 with root-level instructions
 gave Gemini CLI nothing at the start, and 9 gave Codex nothing.
-[Details and limits of that test](docs/AGENT_FILES.md#how-common-are-these-problems).
+[Details and limits of that test](https://github.com/karanzykx/repomoor/blob/main/docs/AGENT_FILES.md#how-common-are-these-problems).
 
 ## Options
 
@@ -146,7 +146,7 @@ gave Gemini CLI nothing at the start, and 9 gave Codex nothing.
 | `repomoor compare BEFORE [AFTER]` | Shows what changed for each agent between two copies of a project |
 | `repomoor evidence LOG [PATH]` | Turns a Claude Code hook log into an evidence file for `verify --evidence` |
 | `repomoor starter [PATH]` | Prints a short `AGENTS.md` draft from commands your project defines. `--write` creates it only if no agent instructions exist |
-| `repomoor advise [PATH]` | The questionnaire from version 0.1 about optional extra tools. See the [operator guide](docs/OPERATOR_GUIDE.md) |
+| `repomoor advise [PATH]` | The questionnaire from version 0.1 about optional extra tools. See the [operator guide](https://github.com/karanzykx/repomoor/blob/main/docs/OPERATOR_GUIDE.md) |
 
 If you run it from a clone, replace `repomoor` with `python3 repomoor.py`.
 
@@ -158,7 +158,7 @@ prove and leaves room for the rules only you know.
 
 ## What it cannot tell you
 
-- **Whether an agent really loaded a file, on its own.** Results are predictions from documentation. RepoMoor runs no agent, and personal settings can change what loads. For Claude Code you can [record a session](docs/EVIDENCE.md) and check the prediction against it.
+- **Whether an agent really loaded a file, on its own.** Results are predictions from documentation. RepoMoor runs no agent, and personal settings can change what loads. For Claude Code you can [record a session](https://github.com/karanzykx/repomoor/blob/main/docs/EVIDENCE.md) and check the prediction against it.
 - **Whether an agent follows the instructions**, or whether the code it writes is right.
 - **The exact token count.** Counts are estimates (characters / 4).
 
@@ -168,17 +168,17 @@ prove and leaves room for the rules only you know.
 - Never runs project code, package scripts, hooks or MCP servers.
 - Never follows a link out of the project, and never overwrites a file.
 
-More in the [safety model](docs/SAFETY.md).
+More in the [safety model](https://github.com/karanzykx/repomoor/blob/main/docs/SAFETY.md).
 
 ## Documentation
 
-[Contracts](docs/CONTRACTS.md) · [Evidence](docs/EVIDENCE.md) · [Agent file reference](docs/AGENT_FILES.md) · [FAQ](docs/FAQ.md) · [Architecture](docs/ARCHITECTURE.md) ·
-[Safety model](docs/SAFETY.md) · [Operator guide](docs/OPERATOR_GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Contracts](https://github.com/karanzykx/repomoor/blob/main/docs/CONTRACTS.md) · [Evidence](https://github.com/karanzykx/repomoor/blob/main/docs/EVIDENCE.md) · [Agent file reference](https://github.com/karanzykx/repomoor/blob/main/docs/AGENT_FILES.md) · [FAQ](https://github.com/karanzykx/repomoor/blob/main/docs/FAQ.md) · [Architecture](https://github.com/karanzykx/repomoor/blob/main/docs/ARCHITECTURE.md) ·
+[Safety model](https://github.com/karanzykx/repomoor/blob/main/docs/SAFETY.md) · [Operator guide](https://github.com/karanzykx/repomoor/blob/main/docs/OPERATOR_GUIDE.md) · [Roadmap](https://github.com/karanzykx/repomoor/blob/main/docs/ROADMAP.md) · [Changelog](https://github.com/karanzykx/repomoor/blob/main/CHANGELOG.md)
 
 ## Contributing and license
 
 A wrong or outdated loading rule is the most useful bug report: please include a link to the vendor's documentation. See
-[CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE) (MIT). Run the tests with
+[CONTRIBUTING.md](https://github.com/karanzykx/repomoor/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/karanzykx/repomoor/blob/main/SECURITY.md) and [LICENSE](https://github.com/karanzykx/repomoor/blob/main/LICENSE) (MIT). Run the tests with
 `python3 -m unittest discover -s tests -v`.
 
 RepoMoor is an independent project. It is not affiliated with or endorsed by Anthropic, Anysphere (Cursor), GitHub, Google,
