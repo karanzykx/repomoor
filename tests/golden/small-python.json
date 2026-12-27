@@ -25,7 +25,7 @@
   ],
   ".repomoor/project-profile.json": [
    "{",
-   "  \"generator\": \"repomoor/0.3.1\",",
+   "  \"generator\": \"repomoor/0.3.2\",",
    "  \"scope\": \"project-only\",",
    "  \"no_installation_performed\": true,",
    "  \"scan\": {",
@@ -491,7 +491,7 @@
     "findings": [],
     "instruction_files": [],
     "name": "small-python",
-    "repomoor": "0.3.1",
+    "repomoor": "0.3.2",
     "root": "<ROOT>",
     "rules_verified": "2026-12-27",
     "scan_truncated": false,
