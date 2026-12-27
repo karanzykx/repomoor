@@ -167,6 +167,8 @@ def _contract_changes(contracts: dict[str, Any]) -> list[str]:
         was, now = (x.get("estimated_tokens") for x in (row["was"], item["actual"]))
         if was is not None and now is not None and was != now:
             out.append(f"        Before: about {was:,}. After: about {now:,}. Budget: {item['expected']['maximum_estimated_tokens']:,} estimated tokens.")
+    if contracts["status"] == "none":
+        out += ["", "  None of the contracts was checked. They are empty, or not about the agents given with --agents."]
     side = {"before": "Before this change, the contract file was not usable, so it could not be enforced", "after": "The contract file in this change is not usable"}
     out += [f"  {'FAIL' if p['side'] == 'after' else '?':<5} {side[p['side']]}: {p['message']}" for p in contracts["problems"]]
     if contracts["policy_changes"]:
