@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and output can change between minor versions.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-28
 
 - The warning about folder instructions that Claude Code does not load now takes written pointers into account. If the instructions that do load tell agents to read those files, it is a note. If they name only some, the warning counts the rest.
 - A folder that happens to be called `skills` is no longer left out of that warning.

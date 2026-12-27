@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "repomoor"
-version = "0.3.0"
+version = "0.3.1"
 description = "See which instruction files (AGENTS.md, CLAUDE.md, Cursor rules, Copilot instructions) each AI coding agent really reads, and find the broken ones"
 readme = "README.md"
 requires-python = ">=3.10"
