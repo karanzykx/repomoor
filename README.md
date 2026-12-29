@@ -1,4 +1,9 @@
-# RepoMoor ⚓
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/karanzykx/repomoor/main/docs/brand/logo-dark.svg">
+    <img alt="RepoMoor" src="https://raw.githubusercontent.com/karanzykx/repomoor/main/docs/brand/logo-light.png" height="72">
+  </picture>
+</h1>
 
 **Regression tests for the instructions your AI coding agents depend on.**
 
