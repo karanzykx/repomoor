@@ -1,3 +1,5 @@
+<img src="brand/icon.svg" alt="" width="88" height="88">
+
 # RepoMoor
 
 **See which instruction files each AI coding agent really reads in your repository, and which ones are ignored, broken or

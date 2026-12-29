@@ -3,7 +3,7 @@ description: Warn when a pull request hides, breaks or outdates AGENTS.md, CLAUD
 author: Karan Pandya
 branding:
   icon: anchor
-  color: blue
+  color: green
 inputs:
   path:
     description: Project folder to check
