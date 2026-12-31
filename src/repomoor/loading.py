@@ -16,12 +16,12 @@ from .fs import read_instruction, resolves_inside
 from .parsing import parse_json
 from .patterns import MAX_PATTERNS, judge, split_patterns
 
-VERIFIED = "2026-12-27"
+VERIFIED = "2026-12-31"
 DOCS = {
     "claude": "https://code.claude.com/docs/en/memory",
-    "codex": "https://developers.openai.com/codex/guides/agents-md",
+    "codex": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
     "copilot": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions",
-    "cursor": "https://cursor.com/docs/rules",
+    "cursor": "https://docs.grok.com/build/agents-window/rules",
     "gemini": "https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md",
 }
 NAMES = {
@@ -218,6 +218,7 @@ class View:
         self.unread: list[dict[str, str]] = []
         self.uncertain: list[dict[str, str]] = []
         self.note = ""
+        self.on_purpose: set[str] = set()  # not read because the file's own header says so, which is no mistake
         self.contents_known = True
         self.folders_known = True
         self.chain_bytes = 0  # Codex only: size of every file in its chain, the largest, and the last of them
@@ -371,7 +372,12 @@ def copilot_view(files: Files, start: str) -> View:
         if not rel.endswith(".instructions.md"):
             view.skip(rel, "the name must end in .instructions.md")
             continue
-        apply_to = frontmatter(files.text(rel))[0].get("applyTo")
+        meta = frontmatter(files.text(rel))[0]
+        if meta.get("excludeAgent") == "cloud-agent":  # the CLI follows this too
+            view.on_purpose.add(rel)
+            view.skip(rel, "its excludeAgent header keeps it from the CLI and the cloud agent")
+            continue
+        apply_to = meta.get("applyTo")
         if apply_to:
             view.add_later(rel, f"for files matching {apply_to}", files.judge_rule(rel, "copilot", apply_to))
         else:
@@ -395,7 +401,7 @@ def cursor_view(files: Files, start: str) -> View:
                 view.add_later(rel, _in_folder(rel))
     for rel in files.under(".cursor/rules", ".mdc", ".md"):
         if rel.endswith(".md"):
-            view.skip(rel, "the editor ignores .md here; rename it to .mdc")
+            view.skip(rel, "only its terminal version reads .md files here; rename it to .mdc")
             continue
         meta = frontmatter(files.text(rel))[0]
         if meta.get("alwaysApply", "").lower() == "true":
@@ -410,7 +416,8 @@ def cursor_view(files: Files, start: str) -> View:
         view.skip(".cursorrules", "legacy format that Cursor's current docs no longer list")
     for rel in ("CLAUDE.md", ".claude/CLAUDE.md"):
         if rel in files.present:
-            view.skip(rel, "Cursor's docs list AGENTS.md and .cursor/rules, not CLAUDE.md")
+            view.skip(rel, "only Cursor's terminal version reads it, not the main window")
+    view.note = "This is Cursor's main window. Its terminal version also reads CLAUDE.md, CLAUDE.local.md and .md files in .cursor/rules and .claude/rules."
     return view
 
 

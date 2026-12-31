@@ -36,8 +36,10 @@ imports are relative to the file that contains them.
 
 Two more causes: reading `AGENTS.md` directly needs Claude Code 2.1.277 or later, and the **Project instructions**
 setting in `/config` can change what is read. Its value `claude-md-and-agents-md` loads both files. Each person, or
-their organisation, has to choose it, because Claude Code ignores this setting in a project's own settings files. A personal `CLAUDE.local.md` also counts, so one person's private notes can
-hide the team's `AGENTS.md` on that person's machine only.
+their organisation, has to choose it, because Claude Code ignores this setting in a project's own settings files.
+
+A personal `CLAUDE.local.md` also counts, so one person's private notes can hide the team's `AGENTS.md` on that
+person's machine only.
 
 ## How do I use one file for every agent?
 
@@ -140,7 +142,6 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 
 - Only files inside the project are considered. Personal, global and organisation-wide instructions also reach agents, and RepoMoor never looks at them.
 - For Cursor, it shows what the main window loads, not the terminal version.
-- It does not look at `excludeAgent` in Copilot's files yet.
 - It follows the documented defaults. A user's own settings can change what loads.
 - Path checks skip anything uncertain, such as ignored files, placeholders, and lines about files to create or avoid. No finding does not prove that every statement is true.
 

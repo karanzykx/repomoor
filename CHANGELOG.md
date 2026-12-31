@@ -4,6 +4,9 @@ All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and out
 
 ## [Unreleased]
 
+- All loading rules were checked again on 2026-12-31. The links for Cursor and Codex point to the new addresses.
+- Cursor's terminal version reads more files than its main window. RepoMoor shows the main window and now says so, instead of saying that Cursor's documentation does not list `CLAUDE.md`.
+- **Fixed:** a Copilot file with `excludeAgent: "cloud-agent"` was shown as loaded. The CLI and the cloud agent skip it.
 - RepoMoor has a logo: a paper boat resting on an anchor. Files and usage are in `docs/brand`.
 
 ## [0.3.2] - 2026-12-28
