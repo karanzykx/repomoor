@@ -3,20 +3,23 @@
 **Short answer:** Codex, Cursor and GitHub Copilot read `AGENTS.md`. Claude Code reads `AGENTS.md` only when there is no
 `CLAUDE.md`. Gemini CLI reads `GEMINI.md` unless you configure another name. No single file reaches all five by default.
 
-Rules last checked against each vendor's documentation on **2026-12-27**. To see the result for your own repository, run
+Rules last checked against each vendor's documentation on **2026-12-31**. To see the result for your own repository, run
 [RepoMoor](https://github.com/karanzykx/repomoor).
 
 | File in your repository | Claude Code | Codex | GitHub Copilot (CLI, cloud agent) | Cursor | Gemini CLI |
 |---|---|---|---|---|---|
 | `AGENTS.md` | Only if no `CLAUDE.md` exists | Yes | Yes | Yes | Only if configured |
-| `CLAUDE.md` | Yes | No | Yes | Not in its docs | No |
-| `CLAUDE.local.md` | Yes | No | No | No | No |
+| `CLAUDE.md` | Yes | No | Yes | Only its terminal version | No |
+| `CLAUDE.local.md` | Yes | No | No | Only its terminal version, unless git ignores the file | No |
 | `GEMINI.md` | No | No | Yes | No | Yes |
 | `AGENTS.override.md` | No | Yes, instead of `AGENTS.md` | No | No | No |
 | `.github/copilot-instructions.md` | No | No | Yes | No | No |
 | `.github/instructions/*.instructions.md` | No | No | When `applyTo` matches | No | No |
-| `.claude/rules/*.md` | Yes, or when `paths` matches | No | No | No | No |
+| `.claude/rules/*.md` | Yes, or when `paths` matches | No | No | Only its terminal version | No |
 | `.cursor/rules/*.mdc` | No | No | No | Depends on the rule type | No |
+| `.cursor/rules/*.md` | No | No | No | Only its terminal version | No |
+
+Cursor's documentation has moved to docs.grok.com and now calls the product Grok Build. This page keeps the name Cursor.
 
 ## Why is Claude Code ignoring my AGENTS.md?
 
@@ -32,7 +35,8 @@ Put that line in `CLAUDE.md`, outside backticks and code blocks. In `.claude/CLA
 imports are relative to the file that contains them.
 
 Two more causes: reading `AGENTS.md` directly needs Claude Code 2.1.277 or later, and the **Project instructions**
-setting in `/config` can change what is read. A personal `CLAUDE.local.md` also counts, so one person's private notes can
+setting in `/config` can change what is read. Its value `claude-md-and-agents-md` loads both files. Each person, or
+their organisation, has to choose it, because Claude Code ignores this setting in a project's own settings files. A personal `CLAUDE.local.md` also counts, so one person's private notes can
 hide the team's `AGENTS.md` on that person's machine only.
 
 ## How do I use one file for every agent?
@@ -46,7 +50,7 @@ hide the team's `AGENTS.md` on that person's machine only.
    { "context": { "fileName": ["AGENTS.md", "GEMINI.md"] } }
    ```
 
-Do not keep two copies of the same text. They drift apart, and Copilot reads both.
+Do not keep two copies of the same text. They drift apart, and Copilot and Cursor's terminal version read both.
 
 ## Details per agent
 
@@ -63,26 +67,38 @@ Do not keep two copies of the same text. They drift apart, and Copilot reads bot
 - Walks from the project root down to the folder it was started in. It takes at most one file per folder: `AGENTS.override.md`, then `AGENTS.md`, then any configured fallback names.
 - Does not read `AGENTS.md` files below the starting folder.
 - Stops at 32 KiB by default (`project_doc_max_bytes`). The guide linked below applies the limit to all files together, while the [settings page](https://learn.chatgpt.com/docs/config-file/config-advanced) describes it per file. RepoMoor reports an error if one file is over it and a warning if only the sum is.
-- Source: <https://developers.openai.com/codex/guides/agents-md>
+- Source: <https://learn.chatgpt.com/docs/agent-configuration/agents-md>, before at <https://developers.openai.com/codex/guides/agents-md>
 
 ### GitHub Copilot
 
 - The CLI and the cloud agent read `.github/copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`, and combine them.
-- Files in `.github/instructions/` must end in `.instructions.md`. Their `applyTo` pattern decides when they apply.
+- Files in `.github/instructions/` must end in `.instructions.md`. Their `applyTo` pattern decides when they apply. With `excludeAgent: "cloud-agent"` in the header, the CLI and the cloud agent skip the file.
 - Other Copilot features read less. Chat in VS Code, for example, reads `copilot-instructions.md`, path instructions and `AGENTS.md`. GitHub keeps a [support table](https://docs.github.com/en/copilot/reference/custom-instructions-support).
 - Source: <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions>
 
 ### Cursor
 
+The main window (the docs call it Agents Window) and the terminal version read different files.
+
+Main window:
+
 - Reads `AGENTS.md` in the root, and in subfolders when it works there.
 - Reads `.cursor/rules/*.mdc`. The header decides when: `alwaysApply: true`, `globs`, `description`, or only when you @-mention the rule.
-- The editor ignores plain `.md` files in `.cursor/rules`.
-- Source: <https://cursor.com/docs/rules>
+- Ignores plain `.md` files in `.cursor/rules`.
+- Source: <https://docs.grok.com/build/agents-window/rules>, before at <https://cursor.com/docs/rules>
+
+Terminal version:
+
+- Reads `AGENTS.md`, `CLAUDE.md` and `CLAUDE.local.md` in every folder from the root of the repository down to the one it was started in. Files that git ignores are left out.
+- Reads every `.md` file directly in `.grok/rules`, `.cursor/rules` and `.claude/rules` in every session. In the last two, it doesn't apply headers such as `globs` or `paths`, so a rule meant for a few files is always there.
+- Reads `.mdc` files directly in `.cursor/rules`: in full with `alwaysApply: true`, and as a pointer to the file with `globs` or a `description`.
+- Source: <https://docs.grok.com/build/features/project-rules>
 
 ### Gemini CLI
 
 - Reads `GEMINI.md` in the workspace and its parent folders, and in subfolders when a tool touches files there.
 - `context.fileName` in `.gemini/settings.json` changes the name or lists several.
+- Google replaced it with Antigravity CLI for its unpaid tier and for Google One users on 18 June 2026, [its documentation says](https://geminicli.com/docs/cli/gemini-md/). This page does not cover Antigravity CLI.
 - Source: <https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md>
 
 ## How common are these problems?
@@ -123,6 +139,8 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 ## Limits
 
 - Only files inside the project are considered. Personal, global and organisation-wide instructions also reach agents, and RepoMoor never looks at them.
+- For Cursor, it shows what the main window loads, not the terminal version.
+- It does not look at `excludeAgent` in Copilot's files yet.
 - It follows the documented defaults. A user's own settings can change what loads.
 - Path checks skip anything uncertain, such as ignored files, placeholders, and lines about files to create or avoid. No finding does not prove that every statement is true.
 
