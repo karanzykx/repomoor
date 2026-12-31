@@ -494,7 +494,7 @@
      {
       "always": [],
       "contents_known": true,
-      "docs": "https://developers.openai.com/codex/guides/agents-md",
+      "docs": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
       "estimated_tokens": 0,
       "folders_known": true,
       "id": "codex",
@@ -520,13 +520,13 @@
      {
       "always": [],
       "contents_known": true,
-      "docs": "https://cursor.com/docs/rules",
+      "docs": "https://docs.grok.com/build/agents-window/rules",
       "estimated_tokens": 0,
       "folders_known": true,
       "id": "cursor",
       "name": "Cursor",
       "not_read": [],
-      "note": "",
+      "note": "This is Cursor's main window. Its terminal version also reads CLAUDE.md, CLAUDE.local.md and .md files in .cursor/rules and .claude/rules.",
       "uncertain": [],
       "when_relevant": []
      },
@@ -559,7 +559,7 @@
     "name": "cargo-workspace",
     "repomoor": "0.3.2",
     "root": "<ROOT>",
-    "rules_verified": "2026-12-27",
+    "rules_verified": "2026-12-31",
     "scan_truncated": false,
     "schema_version": 1,
     "start": ""

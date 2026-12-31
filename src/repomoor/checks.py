@@ -178,7 +178,7 @@ def visibility_findings(files: Files, views: list[View], start: str, chosen: boo
                 found.append(finding("warning", "rule-matches-nothing", item["path"],
                                      f"{NAMES[view.agent]} loads this rule only {item['when']}, and no file here matches.", "Update the patterns or delete the rule", agent=view.agent))
         for item in view.unread:
-            if ".cursor/rules/" in item["path"] or ".github/instructions/" in item["path"]:
+            if item["path"] not in view.on_purpose and (".cursor/rules/" in item["path"] or ".github/instructions/" in item["path"]):
                 found.append(finding("warning", "rule-never-loads", item["path"], f"{NAMES[view.agent]} does not load this file: {item['why']}.", agent=view.agent))
     lower = {n.lower(): n for n in ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md")}
     for rel in sorted(files.present):

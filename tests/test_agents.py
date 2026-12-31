@@ -202,7 +202,20 @@ class OtherAgentTests(Project):
         self.assertEqual(always, ["AGENTS.md", ".cursor/rules/always.mdc"])
         self.assertEqual(sorted(later), [".cursor/rules/desc.mdc", ".cursor/rules/glob.mdc", ".cursor/rules/manual.mdc", "web/AGENTS.md"])
         self.assertEqual(unread, [".cursor/rules/ignored.md", "CLAUDE.md"])
+        cursor = next(a for a in r["agents"] if a["id"] == "cursor")
+        self.assertIn("terminal version", cursor["note"])
+        self.assertTrue(all("terminal version" in x["why"] for x in cursor["not_read"]))
         self.assertEqual(self.codes(r), ["rule-never-loads"])
+
+    def test_copilot_rule_kept_from_the_cloud_agent_is_not_a_mistake(self):
+        head = "---\napplyTo: '**'\nexcludeAgent: \"%s\"\n---\nx\n"
+        r = self.check({"AGENTS.md": "a\n", "a.ts": "",
+                        ".github/instructions/review.instructions.md": head % "cloud-agent",
+                        ".github/instructions/agent.instructions.md": head % "code-review"})
+        _, later, unread = self.view(r, "copilot")
+        self.assertEqual(later, [".github/instructions/agent.instructions.md"])
+        self.assertEqual(unread, [".github/instructions/review.instructions.md"])
+        self.assertEqual(self.codes(r), [])
 
     def test_gemini_default_and_configured_names(self):
         r = self.check({"AGENTS.md": "a\n"})
