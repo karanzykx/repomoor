@@ -172,6 +172,12 @@ class EvaluationTests(ContractCase):
         self.assertEqual(self.outcome({"AGENTS.md": "x" * 400}, BUDGET), [("pass", "within-budget")])
         self.assertEqual(self.outcome({"AGENTS.md": "x" * 404}, BUDGET), [("fail", "over-budget")])
 
+    def test_a_budget_is_about_the_start_only(self):
+        """It is not certain that Copilot skips this rule, but it never loads at the start."""
+        rule = {"AGENTS.md": "a\n", "a.ts": "", ".github/instructions/r.instructions.md": "---\napplyTo: '**'\nexcludeAgent: coding-agent\n---\nx\n"}
+        item = {**LOADED, "agents": ["copilot"], "path": ".github/instructions/r.instructions.md"}
+        self.assertEqual(self.outcome(rule, {**BUDGET, "agents": ["copilot"]}, item), [("pass", "within-budget"), ("unknown", "not-settled")])
+
     def test_an_end_cut_off_by_codex_is_a_failure(self):
         item = {**LOADED, "agents": ["codex"]}
         self.assertEqual(self.outcome({"AGENTS.md": "x" * (32 * 1024 + 1)}, item), [("fail", "cut-off")])

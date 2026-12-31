@@ -217,6 +217,16 @@ class OtherAgentTests(Project):
         self.assertEqual(unread, [".github/instructions/review.instructions.md"])
         self.assertEqual(self.codes(r), [])
 
+    def test_older_ways_to_keep_a_copilot_rule_from_the_agent_are_not_certain(self):
+        for value in ("'coding-agent'", "coding-agent", "['coding-agent']", '["coding-agent", "code-review"]', "\n  - coding-agent", '["cloud-agent"]'):
+            with self.subTest(value=value):
+                path = ".github/instructions/review.instructions.md"
+                r = self.check({"AGENTS.md": "a\n", "a.ts": "", path: f"---\napplyTo: '**'\nexcludeAgent: {value}\n---\nx\n"})
+                copilot = next(a for a in r["agents"] if a["id"] == "copilot")
+                self.assertEqual([(x["path"], x["at_start"]) for x in copilot["uncertain"]], [(path, False)])
+                self.assertIn("excludeAgent", copilot["when_relevant"][0]["when"])
+                self.assertEqual(self.codes(r), [])
+
     def test_gemini_default_and_configured_names(self):
         r = self.check({"AGENTS.md": "a\n"})
         self.assertEqual(self.view(r, "gemini"), ([], [], ["AGENTS.md"]))
@@ -243,6 +253,17 @@ class OtherAgentTests(Project):
 
 
 class TruthTests(Project):
+    def test_a_submodule_that_was_not_downloaded_is_not_known(self):
+        files = {".gitmodules": '[submodule "lib"]\n\tpath = engine/lib\n\turl = https://example.com/lib.git\n',
+                 "engine/own.txt": "", "CLAUDE.md": "@engine/lib/RULES.md\nSee `engine/lib/src/a.c` and `engine/libs/b.c`.\n",
+                 ".claude/rules/lib.md": "---\npaths: engine/lib/**\n---\nx\n"}
+        r = self.check(files)
+        self.assertEqual([(f["code"], f["subject"]) for f in r["findings"] if f["code"] != "agent-reads-nothing"], [("missing-path", "engine/libs/b.c")])
+        self.assertFalse(next(a for a in r["agents"] if a["id"] == "claude")["contents_known"])
+        r = self.check({"engine/lib/other.c": ""})  # downloaded: now everything about it can be checked
+        self.assertEqual(sorted(self.codes(r)), ["broken-import", "missing-path", "missing-path"])
+        self.assertTrue(next(a for a in r["agents"] if a["id"] == "claude")["contents_known"])
+
     def test_missing_paths_scripts_and_targets(self):
         r = self.check({"AGENTS.md": "Edit `src/old/api.ts` first.\nRun `npm run tset` and `npm run test`.\n```sh\nmake lnt\nmake lint\n```\nRead [guide](docs/guide.md).\n",
                         "src/new/api.ts": "", "package.json": '{"scripts": {"test": "x"}}', "Makefile": "lint:\n\techo\n"})

@@ -1,11 +1,12 @@
 """One bounded, read-only walk that lists what the agent checks need. Names only; no file bodies
-except .gitignore. Symlinked directories are never entered."""
+except .gitignore and .gitmodules. Symlinked directories are never entered."""
 from __future__ import annotations
 
 import collections
 from fnmatch import fnmatch
 import os
 from pathlib import Path
+import re
 from typing import Any
 
 from .fs import resolves_inside, safe_read
@@ -36,6 +37,16 @@ def is_ignored(rel: str, patterns: list[str]) -> bool:
         elif any(fnmatch(part, pattern) for part in parts):
             return True
     return False
+
+
+def missing_submodules(root: Path, files: list[str]) -> set[str]:
+    """Git submodules that were not downloaded, as after a plain clone. What is in them is not known."""
+    named = re.findall(r"(?m)^[ \t]*path[ \t]*=[ \t]*(\S[^\r\n]*)$", safe_read(root, ".gitmodules") or "")[:200]
+    wanted = {x.strip().strip('"').strip("/") for x in named} - {"", "."}
+    for rel in files if wanted else ():
+        parts = rel.split("/")
+        wanted -= {"/".join(parts[:i]) for i in range(1, len(parts))}
+    return wanted
 
 
 def take_inventory(root: Path) -> dict[str, Any]:
@@ -93,5 +104,7 @@ def take_inventory(root: Path) -> dict[str, Any]:
         if len(files) >= MAX_FILES:
             truncated = truncated or bool(queue)
             break
-    return {"files": files, "dirs": dirs, "linked": linked_dirs, "ignore": patterns, "truncated": truncated, "unlisted": unlisted, "skipped": skipped,
+    submodules = missing_submodules(root, files)
+    skipped |= submodules
+    return {"files": files, "submodules": submodules, "dirs": dirs, "linked": linked_dirs, "ignore": patterns, "truncated": truncated, "unlisted": unlisted, "skipped": skipped,
             "listed": listed}

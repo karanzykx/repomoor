@@ -370,7 +370,7 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
         if posixpath.basename(rel) in KNOWN_IMPORTERS:
             for line, written, target in imports_of(files, rel):
                 looks_like_file = written.lower().endswith((".md", ".mdc", ".txt"))
-                if target and looks_like_file and not paths.exists(target):
+                if target and looks_like_file and not paths.exists(target) and not files.not_downloaded(target):
                     report("error", "broken-import", written, f"@{written} does not exist, so nothing is imported.", "Fix the path or remove the import", line)
         settled: set[str] = set()  # paths that exist or are none of our business, wherever they are mentioned
         for line, claim, is_link in path_claims(text):
@@ -386,7 +386,8 @@ def truth_findings(files: Files, inventory: dict[str, Any], targets: list[str]) 
                 settled.add(claim)
                 continue
             homes = {base, owner, ""}
-            if any(paths.exists(posixpath.normpath(join(h, clean))) for h in homes):
+            places = [posixpath.normpath(join(h, clean)) for h in homes]
+            if any(paths.exists(p) or files.not_downloaded(p) for p in places):
                 settled.add(claim)
                 continue
             if hedged(line):
