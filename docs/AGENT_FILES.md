@@ -74,7 +74,7 @@ Do not keep two copies of the same text. They drift apart, and Copilot and Curso
 ### GitHub Copilot
 
 - The CLI and the cloud agent read `.github/copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`, and combine them.
-- Files in `.github/instructions/` must end in `.instructions.md`. Their `applyTo` pattern decides when they apply. With `excludeAgent: "cloud-agent"` in the header, the CLI and the cloud agent skip the file.
+- Files in `.github/instructions/` must end in `.instructions.md`. Their `applyTo` pattern decides when they apply. With `excludeAgent: "cloud-agent"` in the header, the CLI and the cloud agent skip the file. Until April 2026 the value was `"coding-agent"`, and many projects still use it. GitHub does not say whether it still works, so RepoMoor marks those files as not certain. Change it to `"cloud-agent"` to be sure.
 - Other Copilot features read less. Chat in VS Code, for example, reads `copilot-instructions.md`, path instructions and `AGENTS.md`. GitHub keeps a [support table](https://docs.github.com/en/copilot/reference/custom-instructions-support).
 - Source: <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions>
 
@@ -143,6 +143,6 @@ This is a hand-picked sample, not a survey, and the repositories may have change
 - Only files inside the project are considered. Personal, global and organisation-wide instructions also reach agents, and RepoMoor never looks at them.
 - For Cursor, it shows what the main window loads, not the terminal version.
 - It follows the documented defaults. A user's own settings can change what loads.
-- Path checks skip anything uncertain, such as ignored files, placeholders, and lines about files to create or avoid. No finding does not prove that every statement is true.
+- Path checks skip anything uncertain, such as ignored files, git submodules that were not downloaded, placeholders, and lines about files to create or avoid. No finding does not prove that every statement is true.
 
 Found a rule that changed? Please [open an issue](https://github.com/karanzykx/repomoor/issues) with a link to the vendor's page.

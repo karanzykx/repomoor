@@ -154,6 +154,10 @@ class Files:
     def real(self, rel: str) -> str:
         return resolves_inside(self.root, rel) or rel
 
+    def not_downloaded(self, rel: str) -> bool:
+        """Inside a git submodule that is not there, so nobody can say whether `rel` exists."""
+        return any(rel == s or rel.startswith(s + "/") for s in self.inventory["submodules"])
+
     def under(self, folder: str, *suffixes: str) -> list[str]:
         prefix = folder + "/"
         return sorted(p for p in self.present if p.startswith(prefix) and p.endswith(suffixes))
@@ -246,6 +250,8 @@ class View:
         self.load(first)
         for path in rest:
             self.load(path, f"imported by {rel}")
+        if self.files.inventory["submodules"] and any(target and self.files.not_downloaded(target) for path in (first, *rest) for _, _, target in imports_of(self.files, path)):
+            self.contents_known = False
 
     def has(self, rel: str) -> bool:
         return self.files.real(rel) in self._real
@@ -266,8 +272,9 @@ class View:
         if not self.has(rel) and self.files.real(rel) not in self._later:
             self.unread.append({"path": rel, "why": why, "cause": cause})
 
-    def doubt(self, rel: str, why: str) -> None:
-        self.uncertain.append({"path": rel, "why": why})
+    def doubt(self, rel: str, why: str, at_start: bool = True) -> None:
+        """`at_start` is False for a file that could only load later, so what loads at the start is still certain."""
+        self.uncertain.append({"path": rel, "why": why, "at_start": at_start})
 
     def as_dict(self) -> dict[str, Any]:
         return {"id": self.agent, "name": NAMES[self.agent], "docs": DOCS[self.agent], "note": self.note,
@@ -373,13 +380,19 @@ def copilot_view(files: Files, start: str) -> View:
             view.skip(rel, "the name must end in .instructions.md")
             continue
         meta = frontmatter(files.text(rel))[0]
-        if meta.get("excludeAgent") == "cloud-agent":  # the CLI follows this too
+        excluded = meta.get("excludeAgent", "")
+        if excluded == "cloud-agent":  # the CLI follows this too
             view.on_purpose.add(rel)
             view.skip(rel, "its excludeAgent header keeps it from the CLI and the cloud agent")
             continue
         apply_to = meta.get("applyTo")
         if apply_to:
-            view.add_later(rel, f"for files matching {apply_to}", files.judge_rule(rel, "copilot", apply_to))
+            # Until April 2026 GitHub's docs said "coding-agent". They do not say if that, or a list, still works.
+            unclear = bool({"cloud-agent", "coding-agent"} & set(re.findall(r"[\w-]+", excluded)))
+            if unclear:
+                view.doubt(rel, 'GitHub documents excludeAgent: "cloud-agent" and does not say whether the form used here still works', at_start=False)
+            view.add_later(rel, f"for files matching {apply_to}" + (", unless its excludeAgent header still works" if unclear else ""),
+                           files.judge_rule(rel, "copilot", apply_to))
         else:
             view.skip(rel, "it has no applyTo pattern to match files against")
     for rel in files.named("AGENTS.md", "CLAUDE.md", "GEMINI.md"):

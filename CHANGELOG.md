@@ -6,7 +6,8 @@ All notable changes are recorded here. RepoMoor is pre-1.0, so behaviour and out
 
 - All loading rules were checked again on 2026-12-31. The links for Cursor and Codex point to the new addresses.
 - Cursor's terminal version reads more files than its main window. RepoMoor shows the main window and now says so, instead of saying that Cursor's documentation does not list `CLAUDE.md`.
-- **Fixed:** a Copilot file with `excludeAgent: "cloud-agent"` was shown as loaded. The CLI and the cloud agent skip it.
+- **Fixed:** a Copilot file with `excludeAgent: "cloud-agent"` was shown as loaded. The CLI and the cloud agent skip it. With the older value `"coding-agent"`, or a list, the file is marked as not certain, because GitHub no longer documents those.
+- **Fixed:** files in a git submodule that was not downloaded, as after a plain clone, were reported as missing. What is in such a folder is now treated as not known.
 - RepoMoor has a logo: a paper boat resting on an anchor. Files and usage are in `docs/brand`.
 
 ## [0.3.2] - 2026-12-28

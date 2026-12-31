@@ -229,7 +229,7 @@ def _budget(item: dict[str, Any], agent: str, view: dict[str, Any], known: dict[
     actual = {"estimated_tokens": tokens}
     if tokens > most:  # what was not seen could only add to it
         return _result(item, agent, "fail", "over-budget", f"{name} loads about {tokens:,} tokens at the start. The budget is {most:,}.", actual, paths[:10])
-    if not (known["completeness"]["files_known"] and view["contents_known"] and view["folders_known"]) or view["uncertain"]:
+    if not (known["completeness"]["files_known"] and view["contents_known"] and view["folders_known"]) or any(x["at_start"] for x in view["uncertain"]):
         return _result(item, agent, "unknown", "not-settled", f"{name} loads at least about {tokens:,} tokens at the start, but not everything could be read.", actual, paths[:10])
     return _result(item, agent, "pass", "within-budget", f"{name} loads about {tokens:,} tokens at the start. The budget is {most:,}.", actual, paths[:10])
 
