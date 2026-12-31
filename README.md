@@ -197,3 +197,5 @@ A wrong or outdated loading rule is the most useful bug report: please include a
 RepoMoor is an independent project. It is not affiliated with or endorsed by Anthropic, Anysphere (Cursor), GitHub, Google,
 OpenAI, or any other tool vendor or project named here. Product names are trademarks of their owners and are used only to
 name the files RepoMoor detects.
+
+Made by [Karan Pandya](https://karanpandya.in), who also makes [Wisp](https://github.com/karanzykx/wisp).

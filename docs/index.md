@@ -15,3 +15,5 @@ uvx repomoor .
 - [Why does Claude Code ignore my AGENTS.md?](AGENT_FILES.md#why-is-claude-code-ignoring-my-agentsmd)
 - [Frequently asked questions](FAQ.md)
 - [Source code and installation](https://github.com/karanzykx/repomoor), including the skill and the GitHub Action
+
+Made by [Karan Pandya](https://karanpandya.in).

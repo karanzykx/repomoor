@@ -5,6 +5,9 @@ url: https://karanzykx.github.io
 baseurl: /repomoor
 theme: jekyll-theme-primer
 logo: /brand/icon-512.png
+author:
+  name: Karan Pandya
+  url: https://karanpandya.in
 plugins:
   - jekyll-sitemap
   - jekyll-seo-tag

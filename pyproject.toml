@@ -27,6 +27,7 @@ classifiers = [
 [project.urls]
 Documentation = "https://github.com/karanzykx/repomoor/blob/main/docs/AGENT_FILES.md"
 Homepage = "https://github.com/karanzykx/repomoor"
+Author = "https://karanpandya.in"
 Issues = "https://github.com/karanzykx/repomoor/issues"
 Changelog = "https://github.com/karanzykx/repomoor/blob/main/CHANGELOG.md"
 
