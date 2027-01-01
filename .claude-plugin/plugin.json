@@ -1,6 +1,6 @@
 {
   "name": "repomoor",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "See which instruction files each AI coding agent reads in your repository, and fix the ones that are ignored, duplicated or out of date.",
   "author": { "name": "Karan Pandya", "url": "https://github.com/karanzykx" },
   "homepage": "https://github.com/karanzykx/repomoor",
