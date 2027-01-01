@@ -103,7 +103,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: karanzykx/repomoor@v0.3.2
+      - uses: karanzykx/repomoor@v0.3.3
         with:
           agents: claude,codex   # optional: only the agents your team uses
 ```

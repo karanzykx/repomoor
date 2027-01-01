@@ -25,7 +25,7 @@
   ],
   ".repomoor/project-profile.json": [
    "{",
-   "  \"generator\": \"repomoor/0.3.2\",",
+   "  \"generator\": \"repomoor/0.3.3\",",
    "  \"scope\": \"project-only\",",
    "  \"no_installation_performed\": true,",
    "  \"scan\": {",
@@ -498,7 +498,7 @@
     "findings": [],
     "instruction_files": [],
     "name": "existing-output-tool",
-    "repomoor": "0.3.2",
+    "repomoor": "0.3.3",
     "root": "<ROOT>",
     "rules_verified": "2026-12-31",
     "scan_truncated": false,
