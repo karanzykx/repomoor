@@ -260,6 +260,8 @@ class TruthTests(Project):
         r = self.check(files)
         self.assertEqual([(f["code"], f["subject"]) for f in r["findings"] if f["code"] != "agent-reads-nothing"], [("missing-path", "engine/libs/b.c")])
         self.assertFalse(next(a for a in r["agents"] if a["id"] == "claude")["contents_known"])
+        (self.root / ".gitmodules").write_bytes(files[".gitmodules"].replace("\n", "\r\n").encode())  # as on Windows
+        self.assertEqual(inventory.take_inventory(self.root)["submodules"], {"engine/lib"})
         r = self.check({"engine/lib/other.c": ""})  # downloaded: now everything about it can be checked
         self.assertEqual(sorted(self.codes(r)), ["broken-import", "missing-path", "missing-path"])
         self.assertTrue(next(a for a in r["agents"] if a["id"] == "claude")["contents_known"])
