@@ -41,7 +41,7 @@ def is_ignored(rel: str, patterns: list[str]) -> bool:
 
 def missing_submodules(root: Path, files: list[str]) -> set[str]:
     """Git submodules that were not downloaded, as after a plain clone. What is in them is not known."""
-    named = re.findall(r"(?m)^[ \t]*path[ \t]*=[ \t]*(\S[^\r\n]*)$", safe_read(root, ".gitmodules") or "")[:200]
+    named = re.findall(r"(?m)^[ \t]*path[ \t]*=[ \t]*(\S[^\r\n]*)", safe_read(root, ".gitmodules") or "")[:200]
     wanted = {x.strip().strip('"').strip("/") for x in named} - {"", "."}
     for rel in files if wanted else ():
         parts = rel.split("/")
